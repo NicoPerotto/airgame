@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0817">
+<title>Mandos Multi · Juegos de fiesta en la tele con el móvil como mando</title>
+<meta name="description" content="Juegos de fiesta en la tele con el móvil como mando: Pong, Bomber Arena y Duelo de Tanques. Hasta 4 jugadores, gratis, sin instalar nada y sin servidor propio.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/landing.css">
+
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="glow" aria-hidden="true"></div>
+
+<nav id="nav">
+  <a class="logo U" href="." aria-label="Mandos Multi"><img src="mark.svg" alt="">mandos<span class="p">multi</span></a>
+  <div class="nav-r">
+    <a class="pill hide-m" href="#juegos">Juegos</a>
+    <a class="pill hide-m" href="#como">Cómo funciona</a>
+    <a class="pill keep" href="host.html">Abrir pantalla</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+
+  <div class="copy">
+    <div class="kicker"><i></i>Gratis · sin instalar · de 1 a 4</div>
+    <h1 class="big U" aria-label="Juegos de fiesta en la tele: tu móvil es el mando">
+      <span class="l"><span>TU MÓVIL</span></span>
+      <span class="l"><span class="stroke">ES EL</span></span>
+      <span class="l"><span class="grad">MANDO.</span></span>
+    </h1>
+    <p class="lead">Juegos de fiesta en la tele: abrí la pantalla en la TV y usá los celulares como mandos. Pong, Bomber Arena y Duelo de Tanques, directo entre dispositivos y sin servidor propio.</p>
+
+    <a class="cta" href="host.html">ABRIR PANTALLA EN ESTA TELE <span class="arr">→</span></a>
+
+    <div class="join" id="join">
+      <p>¿Te pasaron un enlace u oferta del host?</p>
+      <form id="join-form" autocomplete="off">
+        <textarea id="offer" class="offer mono" rows="3" placeholder="Pegá acá el enlace (…controller.html#o=m1.…) o la oferta que copiaste de la pantalla" spellcheck="false" autocapitalize="off" required></textarea>
+        <input class="nm" id="name" maxlength="14" placeholder="Tu nombre" autocomplete="nickname" enterkeyhint="go" required>
+        <button class="btn" type="submit">USAR ESTE CELULAR COMO MANDO</button>
+      </form>
+      <p class="err" id="join-err" hidden></p>
+      <p class="muted small">El enlace del host ya trae la oferta adentro. Si te la pasaron como texto, pegala igual: empieza con <span class="mono">m1.</span></p>
+    </div>
+  </div>
+
+  <div class="scene" id="scene" aria-hidden="true">
+    <div class="rig" id="rig">
+      <div class="tv">
+        <div class="scr" id="slides">
+          <div class="slide on" data-game="pong"><span class="gt">Pong</span><span class="gs">Dos paletas, una bola. 2 jugadores.</span></div>
+          <div class="slide" data-game="bomberman"><span class="gt">Bomber Arena</span><span class="gs">Bombas, bloques destructibles y 2-4 jugadores.</span></div>
+          <div class="slide" data-game="tanks"><span class="gt">Duelo de Tanques</span><span class="gs">Tanques, balas y escudo en un duelo 2-4.</span></div>
+          <span class="tag" id="tag">Pong</span>
+        </div>
+      </div>
+      <div class="float f1"><div class="inner"><b>MANDO</b><span>táctil · teclado</span></div></div>
+      <div class="float f2"><div class="inner"><b>P1 · P2</b><span>slots automáticos</span></div></div>
+      <div class="phone p1"><b></b></div>
+      <div class="phone p2"><b></b></div>
+      <div class="phone p3"><b></b></div>
+    </div>
+  </div>
+</header>
+
+<section class="games" id="juegos">
+  <h2 class="U">Juegos</h2>
+  <p class="sub">Tres clones originales, arte y sonido propios. El host es la autoridad: solo él simula y manda snapshots por WebRTC.</p>
+  <div class="grid-games">
+    <article class="card"><em>2 jugadores</em><b>Pong</b><span>Paletas y bola con spin por el impacto. Ideal para partidas cortas.</span></article>
+    <article class="card"><em>2-4 jugadores</em><b>Bomber Arena</b><span>Rejilla, bloques destructibles, bombas y power-ups.</span></article>
+    <article class="card"><em>2-4 jugadores</em><b>Duelo de Tanques</b><span>Tanques con balas, obstáculos y escudo temporal.</span></article>
+  </div>
+</section>
+
+<section class="games" id="como">
+  <h2 class="U">Cómo funciona</h2>
+  <p class="sub">Sin cuentas, sin instalar y sin servidor propio: la partida viaja directa entre la pantalla y los celulares.</p>
+  <div class="grid-games">
+    <article class="card"><em>Paso 1</em><b>Abrí la pantalla</b><span>En la tele o PC abrí esta web y pulsá "Abrir pantalla". Elegí el juego y generá una oferta para cada mando.</span></article>
+    <article class="card"><em>Paso 2</em><b>Sumá mandos</b><span>Cada celular escanea el QR o abre el enlace del host. El mando devuelve su respuesta escaneándola o pegándola en la pantalla.</span></article>
+    <article class="card"><em>Paso 3</em><b>A jugar</b><span>Por defecto la conexión va directa por LAN. Si la red lo impide, en "Conexión (ICE)" se puede activar STUN o TURN.</span></article>
+  </div>
+</section>
+
+<footer class="foot">
+  El host es la autoridad: solo la pantalla simula y envía snapshots. Los mandos únicamente mandan entradas. Sin servidor propio: todo es estático.
+</footer>
+
+<script type="module" src="js/landing.js"></script>
+</body>
+</html>

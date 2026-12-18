@@ -1,0 +1,115 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mandos Multi - Host</title>
+<link rel="stylesheet" href="css/host.css">
+<style>
+  .stage{margin-top:16px;background:#060a12;border:1px solid #22304a;border-radius:14px;overflow:hidden;position:relative}
+  #game-canvas{display:block;width:100%;height:auto;aspect-ratio:16/9}
+  .row-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:12px}
+  .hint{font-size:13px;color:#9fb0cc;margin-top:8px;line-height:1.4}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="dot-live"></span> Mandos Multi <span class="muted">host</span></div>
+  <div class="room">
+    <span class="muted">Host autoritativo</span>
+    <span class="code">sin servidor</span>
+  </div>
+</header>
+
+<main>
+  <section class="panel lobby">
+    <h2>Pantalla (host)</h2>
+    <p class="muted">Modo local con teclado para arrancar rapido. Suma mandos por QR/enlace desde "Conectar mandos": cada celular escanea la oferta y devuelve su respuesta.</p>
+
+    <div class="row">
+      <label class="field">
+        <span>Juego</span>
+        <select id="game-select">
+          <option value="pong">Pong (2)</option>
+          <option value="bomberman">Bomber Arena (2-4)</option>
+          <option value="tanks">Duelo de Tanques (2-4)</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Jugadores locales</span>
+        <select id="local-players">
+          <option value="1">1 (P1 teclado)</option>
+          <option value="2" selected>2 (P1 + P2 teclado)</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="row-actions">
+      <button id="btn-start" class="primary">Iniciar / Reiniciar</button>
+      <button id="btn-pause" class="ghost">Pausa</button>
+    </div>
+
+    <p id="status" class="status ok">Listo para jugar en local.</p>
+    <p class="hint"><b>P1:</b> Flechas o WASD + Espacio (A) + Shift (B) + Enter (Start). <b>P2:</b> IJKL + U (A) + O (B) + P (Start). P3/P4 toman el control de los mandos conectados por QR/enlace.</p>
+  </section>
+
+  <section class="panel stage">
+    <canvas id="game-canvas" width="960" height="540"></canvas>
+  </section>
+
+  <section class="panel">
+    <h2>Slots</h2>
+    <div id="slots-grid" class="slots"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Jugadores</h2>
+    <div id="players" class="players"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Conexion (ICE)</h2>
+    <p class="muted">Por defecto LAN: no se contacta ningun STUN. Si la conexion directa falla, subi a STUN o TURN. Las credenciales TURN quedan solo en este navegador.</p>
+    <div class="row">
+      <label class="field">
+        <span>Modo</span>
+        <select id="ice-mode">
+          <option value="lan">LAN (sin STUN)</option>
+          <option value="stun">STUN</option>
+          <option value="turn">TURN (STUN + relevo)</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>STUN</span>
+        <input id="ice-stun" placeholder="stun:stun.l.google.com:19302" />
+      </label>
+    </div>
+    <div id="ice-turn-fields" style="display:none">
+      <div class="row">
+        <label class="field"><span>TURN URL</span><input id="ice-turn-url" placeholder="turn:mi-servidor:3478" /></label>
+        <label class="field"><span>Usuario</span><input id="ice-turn-user" autocomplete="off" /></label>
+        <label class="field"><span>Contrasena</span><input id="ice-turn-pass" type="password" autocomplete="off" /></label>
+      </div>
+    </div>
+    <div class="row-actions">
+      <button id="btn-save-ice" class="ghost">Guardar configuracion</button>
+    </div>
+    <p class="muted small" id="ice-status"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Conectar mandos (manual, sin servidor)</h2>
+    <p class="muted">Para cada slot, genera una oferta y muestrala en el celular (QR o enlace). Luego pega o escanea la respuesta del celular para conectar.</p>
+    <div id="pairing" class="pairing"></div>
+  </section>
+</main>
+
+<footer class="foot muted">
+  El host es la autoridad: solo ejecuta la simulacion y muestra el estado. Los mandos envian entradas.
+</footer>
+
+<script type="module" src="js/host.js"></script>
+</body>
+</html>

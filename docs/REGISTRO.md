@@ -1,0 +1,77 @@
+# Registro de trabajo
+
+Estado de cada punto del análisis. Leyenda: `[ ]` pendiente, `[~]` en curso, `[x]` hecho.
+
+## Prioridad alta (jugabilidad y estabilidad)
+
+- [x] 1. Botones pegados: reenviar el estado completo del mando cada ~80 ms (canal sin reintentos)
+- [x] 2. Mando que reconecta queda mudo: reiniciar `seq` / entradas del slot al aplicar una respuesta nueva
+- [x] 3. `reset()` faltante en Pong y Tanques
+- [x] 4. Condición de victoria cuenta slots vacíos (Bomberman, Tanques): usar solo slots activos
+- [x] 5. Snapshots por el canal sin reintentos, a 30 Hz, con control de saturación
+
+## Portada, documentación y despliegue
+
+- [x] 6. Portada: quitar el "código de sala" y los contadores falsos; flujo real por QR/enlace/oferta pegada
+- [x] 7. Controller: quitar la etiqueta "Sala"
+- [x] 8. README reescrito para la versión sin servidor
+- [x] 9. Despliegue a GitHub Pages con GitHub Action (publica `public/`)
+- [x] 10. Quitar `ws` de `node_modules`/dependencias residuales
+
+## Red (Fases 3 y 4 del plan)
+
+- [x] 11. Modos de conexión LAN / STUN / TURN (por defecto LAN, sin STUN)
+- [x] 12. Aviso guiado si la conexión no se establece (tiempo límite) y sugerencia del modo siguiente
+- [x] 13. Detección de ruta real (local / STUN / relevo) con `getStats` en el panel
+- [x] 14. Guía de TURN (`docs/GUIA-TURN.md`)
+
+## Pruebas
+
+- [x] 15. Reescribir `test/e2e.mjs` para el flujo manual (oferta/respuesta)
+- [x] 16. Tests unitarios de los juegos (reset, victoria con slots activos)
+- [x] 17. Ejecutar la suite y registrar resultados
+
+## Detalles menores
+
+- [x] 18. Asignación automática del siguiente slot libre ("Agregar mando")
+- [x] 19. Mostrar el nombre del jugador del mando
+- [x] 20. Corregir `ensureLocalPlayers` (no marcar como conectado a un mando remoto)
+- [x] 21. Typo "SIRIERE" en Pong
+
+## Bitácora
+
+### 2026-12-17 — Cierre de los 21 puntos
+
+**Jugabilidad y estabilidad (1-5)**
+- `public/js/input.js`: `startSampling` fuerza un `emit(true)` completo cada ~80 ms además del envío por cambio (canal sin reintentos).
+- `public/js/host.js`: al generar oferta nueva o aplicar respuesta se limpia `state.inputs` del slot y `p.lastSeq = 0`, así el mando que reconecta (seq desde 1) no queda mudo. Añadido hook `?debug=1` (`window.__mmHost`) solo para E2E.
+- `public/js/games/pong.js` y `tanks.js`: agregado `reset()` (faltaba en ambos); Pong además limpia `winner`/`score` vía `create()`.
+- `public/js/games/bomberman.js` y `tanks.js`: `activeSlots` marca jugadores activos; update, daño, power-ups, balas, dibujo, HUD y condición de victoria ignoran slots inactivos. `host.js` fija `def.activeSlots = connected2` al iniciar.
+- `public/js/net/manual-peer.js`: `sendSnapshot()` por `ctrl-ll` con corte por `bufferedAmount`; `host.js` limita `broadcastState()` a 30 Hz.
+
+**Portada, documentación y despliegue (6-10)**
+- `public/index.html`, `public/js/landing.js`, `public/css/landing.css`: portada reescrita sin código de sala, sin modal y sin contadores falsos. Flujo real: CTA "Abrir pantalla" a `host.html` y panel para pegar enlace (`controller.html#o=...`) u oferta cruda + nombre → `controller.html`; enlace inválido muestra error. Sección "Cómo funciona".
+- `public/controller.html` / `controller.js`: quitada la etiqueta "Sala" y el uso de `r`; el HUD muestra el nombre del jugador (`#player-name`).
+- `README.md` reescrito para la versión 100% estática (sin servidor/WS): arranque local, flujo manual, ICE LAN/STUN/TURN, protocolo, estructura, pruebas, Pages, cómo agregar juegos y notas de seguridad.
+- `.github/workflows/pages.yml`: workflow que configura Pages, sube `public/` y despliega con `actions/deploy-pages` (push a `main` o manual).
+- Eliminados `node_modules/ws`, su entrada en `node_modules/.package-lock.json` y referencias residuales; `package.json` sin `ws`. `tools/serve.mjs`: servidor estático mínimo solo para desarrollo/E2E (evita redirecciones de `npx serve` que perdían query).
+
+**Red (11-14)**
+- `public/js/net/ice-config.js`: modos `lan` (por defecto, `iceServers: []`), `stun` y `turn`; validación, `buildIceServers`, `publicIceInfo` (solo modo/STUN público/flag TURN) e `iceServersFromOffer` (solo STUN). Credenciales TURN solo en `localStorage` (`mm_ice_config_v1`); nunca viajan en la oferta/enlace/QR.
+- Paneles "Conexión (ICE)" en `host.html` y `controller.html` con guardado/validación; en el mando botón **Regenerar respuesta** (reutiliza la última oferta) y aviso si la oferta pide TURN y el mando no lo tiene configurado.
+- `public/js/net/manual-peer.js`: temporizador de 12 s (`_armFailTimer`/`_clearFailTimer`) que pasa a `failed` si no conecta; guardas contra eventos de conexiones viejas al regenerar oferta. `host.js`/`controller.js` muestran aviso guiado según el modo ICE actual (LAN→STUN/TURN, STUN→TURN, TURN→revisar URL/credenciales).
+- Ruta real con `pc.getStats()` (`local`/`stun`/`relay`): el host refresca cada 3 s y la muestra en *Jugadores* y estado del slot; el mando la muestra en `#route-label` y en `#pair-status`. `refreshRoute()` en ambos peers.
+- `docs/GUIA-TURN.md`: cuándo hace falta TURN, configuración en la app, coturn (config mínima, puertos, TLS, secreto compartido/credenciales temporales), proveedores gestionados, verificación de ruta y seguridad.
+
+**Detalles menores (18-21)**
+- `host.js`: botón "Agregar mando" (`addNextController`) elige el siguiente slot libre (o uno local si no quedan libres) y genera la oferta; también corregido `ensureLocalPlayers` para marcar conectado solo a jugadores locales.
+- Nombre del mando recibido en `hello`/inputs y en la respuesta; se muestra en host (`#players`, slots) y en el mando.
+- `pong.js`: corregido `SIRIERE` → `SIRVE`.
+
+**Pruebas y resultados (15-17)**
+- `test/games.test.mjs`: 10 tests de Pong, Bomber Arena y Duelo de Tanques (reset, START en `over`, victoria con slots activos ignorando inactivos, partida en curso con activos vivos).
+- `test/ice-config.test.mjs`: 4 tests de modos LAN/STUN/TURN, validaciones y comprobación de que las credenciales TURN no aparecen en la info pública.
+- `test/e2e.mjs` reescrito para el flujo manual (Playwright, se autosirve con `tools/serve.mjs` en :8099 o usa `BASE`): 30 checks.
+- Ejecución final 2026-12-17:
+  - `npm test` → **17/17** tests OK (codec 3, juegos 10, ICE 4), 0 fallos.
+  - `npm run test:e2e` → **30/30** checks OK, sin errores JS. Cubre portada sin código/contadores, host en LAN, "Agregar mando" (P3 y luego P4), oferta QR/enlace, respuesta del mando con nombre, conexión y ruta local, canvas dibujado, input táctil sostenido/liberado, inicio de partida, guardado ICE en mando, regenerar respuesta, regenerar oferta + pegar oferta nueva + reconexión con input funcional, metadata TURN sin credenciales, aviso TURN faltante, restauración a LAN y flujo de portada (rechazo de enlace inválido y entrada como mando).

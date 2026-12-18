@@ -1,0 +1,129 @@
+﻿<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>Mandos Multi - Mando</title>
+<link rel="stylesheet" href="css/controller.css">
+<style>
+  .pair-panel{padding:12px;background:#121a28;border:1px solid #26324a;border-radius:12px;margin:10px;}
+  .pair-panel textarea{width:100%;min-height:90px;margin-top:8px;font-size:11px;background:#0b111b;color:#e8eef7;border:1px solid #2a3650;border-radius:8px;padding:8px;}
+  .pair-panel canvas{max-width:240px;width:100%;height:auto;background:#fff;border-radius:8px;display:block;margin-top:10px;}
+  .pair-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+  .pair-panel button{padding:10px 12px;border-radius:8px;border:1px solid #31405e;background:#1a2436;color:#fff;font-weight:700;cursor:pointer;}
+  .pair-panel button.primary{background:#2a6df2;border-color:#2a6df2;}
+  .muted{color:#9fb0cc;}
+  .small{font-size:12px;}
+  .ice-grid{display:grid;gap:8px;margin-top:8px;}
+  .ice-grid label{display:grid;gap:4px;}
+  .ice-grid input,.ice-grid select{width:100%;padding:8px;border-radius:8px;border:1px solid #2a3650;background:#0b111b;color:#e8eef7;}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hud">
+    <div class="hud-left">
+      <span class="muted small">Jugador</span>
+      <b id="player-name">--</b>
+    </div>
+    <div class="hud-center">
+      <span class="muted small">Slot</span>
+      <b id="my-slot">--</b>
+    </div>
+    <div class="hud-right">
+      <span class="muted small">RTT</span>
+      <b id="rtt">--</b>
+    </div>
+  </header>
+
+  <section class="pair-panel" id="pair-panel">
+    <b>Conexion manual</b>
+    <p class="muted small" id="pair-status">Esperando oferta...</p>
+    <div id="answer-wrap" style="display:none;">
+      <p class="muted small">Muestra este QR o copia la respuesta y pegala en el host:</p>
+      <canvas id="answer-qr"></canvas>
+      <textarea id="answer-text" readonly></textarea>
+      <div class="pair-actions">
+        <button class="primary" id="btn-copy-answer">Copiar respuesta</button>
+        <button id="btn-regen-answer">Regenerar respuesta</button>
+      </div>
+    </div>
+    <details style="margin-top:8px;">
+      <summary class="muted small">Pegar oferta manualmente</summary>
+      <textarea id="offer-input" placeholder="Pega aqui la oferta del host"></textarea>
+      <div class="pair-actions">
+        <button id="btn-accept-offer">Generar respuesta</button>
+      </div>
+    </details>
+    <details style="margin-top:8px;">
+      <summary class="muted small">Conexion (ICE)</summary>
+      <div class="ice-grid">
+        <label class="muted small">Modo
+          <select id="ice-mode">
+            <option value="lan">LAN (sin STUN)</option>
+            <option value="stun">STUN</option>
+            <option value="turn">TURN (STUN + relevo)</option>
+          </select>
+        </label>
+        <label class="muted small">STUN
+          <input id="ice-stun" placeholder="stun:stun.l.google.com:19302" />
+        </label>
+        <label class="muted small">TURN URL
+          <input id="ice-turn-url" placeholder="turn:mi-servidor:3478" />
+        </label>
+        <label class="muted small">Usuario
+          <input id="ice-turn-user" autocomplete="off" />
+        </label>
+        <label class="muted small">Contrasena
+          <input id="ice-turn-pass" type="password" autocomplete="off" />
+        </label>
+      </div>
+      <div class="pair-actions">
+        <button id="btn-save-ice">Guardar configuracion</button>
+      </div>
+      <p class="muted small" id="ice-status"></p>
+    </details>
+  </section>
+
+  <div class="stage">
+    <canvas id="game-canvas" width="960" height="540"></canvas>
+    <div id="overlay" class="overlay">
+      <p id="status" class="status ok">Esperando conexion...</p>
+      <p id="conn-info" class="muted small">Escanea/abre el enlace del host para recibir la oferta.</p>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="pad-left">
+      <div class="dpad" role="group" aria-label="Direcciones">
+        <button class="btn btn-up" data-action="up" aria-label="Arriba">^</button>
+        <button class="btn btn-left" data-action="left" aria-label="Izquierda">&lt;</button>
+        <button class="btn btn-down" data-action="down" aria-label="Abajo">v</button>
+        <button class="btn btn-right" data-action="right" aria-label="Derecha">&gt;</button>
+      </div>
+      <div id="joystick" class="joystick" role="application" aria-label="Joystick analogico">
+        <div class="joy-base"></div>
+        <div class="knob"></div>
+      </div>
+    </div>
+
+    <div class="pad-right">
+      <div class="actions">
+        <button class="btn btn-a" data-action="actionA" aria-label="Accion A">A</button>
+        <button class="btn btn-b" data-action="actionB" aria-label="Accion B">B</button>
+        <button class="btn btn-start" data-action="start" aria-label="Start">S</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <span id="conn-dot" class="dot"></span>
+    <span class="muted small">WebRTC manual · inputs 60 Hz · sin servidor</span>
+    <span class="muted small" id="route-label"></span>
+  </footer>
+</div>
+
+<script type="module" src="js/controller.js"></script>
+</body>
+</html>
