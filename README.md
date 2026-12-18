@@ -100,6 +100,7 @@ Canales por par (el host crea la conexión):
 ## Estructura
 
 ```
+index.html                     redirección de respaldo a public/ (solo si Pages usa branch)
 public/                        todo lo desplegable (estático, rutas relativas)
   index.html                   portada: abrir pantalla o pegar enlace/oferta como mando
   host.html                    pantalla anfitriona (autoridad)
@@ -158,6 +159,11 @@ habilitarlo, el job falla en **Configurar Pages** con `Resource not accessible b
 (el `GITHUB_TOKEN` de Actions no puede crear el sitio por sí solo). Después re-ejecutá el workflow
 (o hacé un push). No hay secretos ni build: las rutas del sitio son relativas (`js/...`, `css/...`,
 `./`) para funcionar bajo `https://usuario.github.io/repo/`.
+
+Si Pages quedó en **Deploy from a branch**, GitHub publica la raíz del repo (renderiza el README) y
+compite con el workflow; el `index.html` de la raíz redirige a `public/` como respaldo para que la
+app funcione igual, pero lo recomendado es **Source: GitHub Actions** para servir `public/` directo
+en la raíz (`/airgame/`) y tener un solo deploy.
 Si usás un proyecto con rama distinta a `main`, ajustá el trigger del workflow.
 
 ## Agregar un juego
