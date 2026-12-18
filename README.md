@@ -1,4 +1,4 @@
-# mandos-multi
+# airgame
 
 Cada celular funciona como un mando y una pantalla anfitriona (**host**) corre el juego.
 El **host es la única autoridad**: simula a 60 Hz con paso fijo y publica snapshots.
@@ -59,7 +59,7 @@ si el host regenera la oferta, pegá la nueva oferta o abrí su nuevo enlace.
   en NAT simétrico o redes muy restrictivas (móvil, corporativa, UDP bloqueado).
 
 Configuralo en **Conexión (ICE)** en host y en mando. La configuración se guarda por navegador
-en `localStorage` (`mm_ice_config_v1`). La oferta viaja con metadatos públicos
+en `localStorage` (`airgame_ice_config_v1`). La oferta viaja con metadatos públicos
 (`ice: { mode, stun[], turn }`); **las credenciales TURN nunca viajan en la oferta/enlace/QR**.
 Si una oferta pide TURN y el mando no tiene TURN configurado, el mando avisa y pide configurarlo
 y regenerar la respuesta.
@@ -202,6 +202,6 @@ export { miJuego };
 ## Seguridad y privacidad
 
 - El repo no contiene credenciales. STUN es público; TURN se carga a mano en cada navegador y se
-  guarda en `localStorage` (`mm_ice_config_v1`), nunca en la URL ni en la oferta.
+  guarda en `localStorage` (`airgame_ice_config_v1`), nunca en la URL ni en la oferta.
 - No hay servidor propio que reciba datos: la partida viaja directa (o por el TURN que elijas).
 - El host envía el estado por WebRTC solo a los mandos conectados.

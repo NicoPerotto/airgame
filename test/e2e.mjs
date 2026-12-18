@@ -149,7 +149,7 @@ try {
   await ctl.waitForFunction(() => document.querySelector('#my-slot')?.textContent === 'P3', null, { timeout: 10000 });
   await host.waitForFunction(() => /Ana/.test(document.querySelector('#players')?.innerText || '') && /P3/.test(document.querySelector('#players')?.innerText || ''), null, { timeout: 5000 });
   const hostConn = await host.evaluate(() => {
-    const p = window.__mmHost.players.get('P3');
+    const p = window.__airgameHost.players.get('P3');
     return { name: p?.name, connected: p?.connected, source: p?.source, slot: document.querySelector('#pair-status-P3')?.textContent };
   });
   ok('Host conecta P3, muestra nombre y ruta local', hostConn.connected && hostConn.source === 'remote' && hostConn.name === 'Ana' && /conectado/i.test(hostConn.slot || '') && /local/i.test(hostConn.slot || ''), JSON.stringify(hostConn));
@@ -176,15 +176,15 @@ try {
   await holdAction(ctl, 'right');
   let pressed = null;
   try {
-    await host.waitForFunction(() => window.__mmHost.inputs.get('P3')?.right === true, null, { timeout: 3000 });
-    pressed = await host.evaluate(() => window.__mmHost.inputs.get('P3'));
+    await host.waitForFunction(() => window.__airgameHost.inputs.get('P3')?.right === true, null, { timeout: 3000 });
+    pressed = await host.evaluate(() => window.__airgameHost.inputs.get('P3'));
   } catch {}
   ok('Boton derecho del mando llega al host (pulsado)', !!pressed?.right, JSON.stringify(pressed && { right: pressed.right, axisX: pressed.axisX, seq: pressed.seq }));
   await releaseAction(ctl);
   let released = null;
   try {
-    await host.waitForFunction(() => window.__mmHost.inputs.get('P3')?.right === false, null, { timeout: 3000 });
-    released = await host.evaluate(() => window.__mmHost.inputs.get('P3'));
+    await host.waitForFunction(() => window.__airgameHost.inputs.get('P3')?.right === false, null, { timeout: 3000 });
+    released = await host.evaluate(() => window.__airgameHost.inputs.get('P3'));
   } catch {}
   ok('Boton derecho se libera en el host', released && released.right === false && released.axisX === 0, JSON.stringify(released && { right: released.right, axisX: released.axisX }));
 
@@ -192,7 +192,7 @@ try {
   await host.click('#btn-start');
   await host.waitForFunction(() => /Jugando/i.test(document.querySelector('#status')?.textContent || ''), null, { timeout: 5000 });
   await sleep(400);
-  const tick = await host.evaluate(() => window.__mmHost.tick);
+  const tick = await host.evaluate(() => window.__airgameHost.tick);
   ok('Host inicia la partida y simula ticks', tick > 0, `tick=${tick}`);
 
   /* ---------------- 8) Mando: guardar ICE y regenerar respuesta ---------------- */
@@ -201,7 +201,7 @@ try {
   await ctl.fill('#ice-stun', 'stun:stun.example.org:3478');
   await ctl.click('#btn-save-ice');
   await ctl.waitForFunction(() => /Guardado/i.test(document.querySelector('#ice-status')?.textContent || ''), null, { timeout: 3000 });
-  const ctlIceSaved = await ctl.evaluate(() => JSON.parse(localStorage.getItem('mm_ice_config_v1') || '{}'));
+  const ctlIceSaved = await ctl.evaluate(() => JSON.parse(localStorage.getItem('airgame_ice_config_v1') || '{}'));
   ok('Mando guarda configuracion ICE en localStorage', ctlIceSaved.mode === 'stun' && ctlIceSaved.stunUrl === 'stun:stun.example.org:3478', JSON.stringify({ mode: ctlIceSaved.mode }));
 
   await ctl.click('#btn-regen-answer');
@@ -240,8 +240,8 @@ try {
   await holdAction(ctl, 'right');
   let pressed2 = null;
   try {
-    await host.waitForFunction(() => window.__mmHost.inputs.get('P3')?.right === true, null, { timeout: 3000 });
-    pressed2 = await host.evaluate(() => window.__mmHost.inputs.get('P3'));
+    await host.waitForFunction(() => window.__airgameHost.inputs.get('P3')?.right === true, null, { timeout: 3000 });
+    pressed2 = await host.evaluate(() => window.__airgameHost.inputs.get('P3'));
   } catch {}
   await releaseAction(ctl);
   ok('Input del mando reconectado vuelve a llegar al host', !!pressed2?.right, JSON.stringify(pressed2 && { right: pressed2.right, seq: pressed2.seq }));
@@ -293,7 +293,7 @@ try {
     return v.length > 50 && v !== prev;
   }, { prev: lanOfferPrev }, { timeout: 15000 });
   const linkP4 = await getLink(host, 'P4');
-  const hostStored = await host.evaluate(() => JSON.parse(localStorage.getItem('mm_ice_config_v1') || '{}'));
+  const hostStored = await host.evaluate(() => JSON.parse(localStorage.getItem('airgame_ice_config_v1') || '{}'));
   ok('Host restaura ICE a LAN', hostStored.mode === 'lan' && (await decode(await host.locator('#pair-offer-text-P4').inputValue())).ice?.mode === 'lan');
 
   /* ---------------- 12) Portada: pegar enlace del host y entrar como mando ---------------- */

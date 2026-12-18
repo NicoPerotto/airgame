@@ -33,15 +33,15 @@ init();
 function getOrCreatePlayerId() {
   const fromUrl = params.get('pid');
   if (fromUrl) {
-    try { localStorage.setItem('mm_player_id', fromUrl); } catch {}
+    try { localStorage.setItem('airgame_player_id', fromUrl); } catch {}
     return fromUrl;
   }
   try {
-    const existing = localStorage.getItem('mm_player_id');
+    const existing = localStorage.getItem('airgame_player_id');
     if (existing) return existing;
   } catch {}
   const id = 'p_' + Math.random().toString(36).slice(2, 10);
-  try { localStorage.setItem('mm_player_id', id); } catch {}
+  try { localStorage.setItem('airgame_player_id', id); } catch {}
   return id;
 }
 

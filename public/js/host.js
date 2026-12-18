@@ -34,7 +34,7 @@ const state = {
 };
 
 // Hook de solo lectura para pruebas E2E (activo solo con ?debug=1).
-if (params.has('debug')) window.__mmHost = state;
+if (params.has('debug')) window.__airgameHost = state;
 
 let loop = null;
 

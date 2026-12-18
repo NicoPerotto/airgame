@@ -1,5 +1,5 @@
 ﻿{
-  "name": "mandos-multi",
+  "name": "airgame",
   "version": "1.0.0",
   "description": "Ecosistema multijugador en navegador: celular como mando, WebRTC/RTCDataChannel, host autoritativo. 100% estatico (sin servidor).",
   "type": "module",

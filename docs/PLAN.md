@@ -1,4 +1,4 @@
-# Plan de trabajo: mandos-multi sin servidor
+# Plan de trabajo: airgame sin servidor
 
 ## 1. Objetivo y restricciones
 

@@ -5,7 +5,7 @@
  * - TURN: STUN + servidor TURN con credenciales del usuario.
  * Las credenciales TURN solo viven en localStorage del navegador: nunca en el repo ni en la URL.
  */
-const KEY = 'mm_ice_config_v1';
+const KEY = 'airgame_ice_config_v1';
 
 export function defaultIceConfig() {
   return { mode: 'lan', stunUrl: '', turnUrl: '', turnUser: '', turnPass: '' };

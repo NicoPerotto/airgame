@@ -1,6 +1,6 @@
 # Guía de TURN
 
-Esta guía explica cuándo hace falta TURN, cómo configurarlo en **Mandos Multi** y cómo montar un
+Esta guía explica cuándo hace falta TURN, cómo configurarlo en **Airgame** y cómo montar un
 servidor TURN propio (coturn) sin filtrar credenciales al repositorio.
 
 ## 1. Cuándo hace falta TURN
@@ -29,7 +29,7 @@ Hay que configurar **ambos lados** (host y mando), cada uno en su propio navegad
    - `TURN (STUN + relevo)`: completá **STUN**, **TURN URL** (`turn:host:3478` o
      `turns:host:5349`), **Usuario** y **Contraseña**.
 3. Pulsá **Guardar configuración**. Se guarda solo en `localStorage` del navegador
-   (`mm_ice_config_v1`). El mensaje confirma y recuerda regenerar.
+   (`airgame_ice_config_v1`). El mensaje confirma y recuerda regenerar.
 4. **Host**: pulsá **Generar oferta** en el slot (o **Agregar mando**) para el slot deseado.
    La oferta nueva usa la configuración ICE recién guardada.
 5. **Mando**: si ya tenía una oferta, pulsá **Regenerar respuesta** para usar la nueva config
@@ -140,7 +140,7 @@ de ancho de banda: todo el tráfico de la partida pasa por el TURN cuando la rut
    - El tiempo límite de conexión es de 12 s: al agotarse, se muestra el aviso y se puede
      regenerar oferta/respuesta sin recargar la página.
 4. Para limpiar credenciales de un dispositivo: cambiá el modo a **LAN** y guardá, o borrá los
-   datos del sitio (se elimina `mm_ice_config_v1` de `localStorage`).
+   datos del sitio (se elimina `airgame_ice_config_v1` de `localStorage`).
 
 ## 5. Seguridad
 

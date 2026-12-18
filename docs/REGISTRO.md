@@ -40,11 +40,17 @@ Estado de cada punto del análisis. Leyenda: `[ ]` pendiente, `[~]` en curso, `[
 
 ## Bitácora
 
+### 2026-12-18 — Renombre a airgame
+
+- Marca y títulos: "Mandos Multi" → **Airgame** (`index.html`, `host.html`, `controller.html`, logo `air<span class="p">game</span>`), `package.json` → `airgame`, README y docs.
+- Claves internas: `mm_ice_config_v1` → `airgame_ice_config_v1`, `mm_player_id` → `airgame_player_id`, hook E2E `window.__mmHost` → `window.__airgameHost` (host, mando y `test/e2e.mjs`).
+- Repo remoto `NicoPerotto/airgame`; en GitHub Pages el sitio queda bajo `/airgame/` y las rutas relativas siguen funcionando sin cambios.
+
 ### 2026-12-17 — Cierre de los 21 puntos
 
 **Jugabilidad y estabilidad (1-5)**
 - `public/js/input.js`: `startSampling` fuerza un `emit(true)` completo cada ~80 ms además del envío por cambio (canal sin reintentos).
-- `public/js/host.js`: al generar oferta nueva o aplicar respuesta se limpia `state.inputs` del slot y `p.lastSeq = 0`, así el mando que reconecta (seq desde 1) no queda mudo. Añadido hook `?debug=1` (`window.__mmHost`) solo para E2E.
+- `public/js/host.js`: al generar oferta nueva o aplicar respuesta se limpia `state.inputs` del slot y `p.lastSeq = 0`, así el mando que reconecta (seq desde 1) no queda mudo. Añadido hook `?debug=1` (`window.__airgameHost`) solo para E2E.
 - `public/js/games/pong.js` y `tanks.js`: agregado `reset()` (faltaba en ambos); Pong además limpia `winner`/`score` vía `create()`.
 - `public/js/games/bomberman.js` y `tanks.js`: `activeSlots` marca jugadores activos; update, daño, power-ups, balas, dibujo, HUD y condición de victoria ignoran slots inactivos. `host.js` fija `def.activeSlots = connected2` al iniciar.
 - `public/js/net/manual-peer.js`: `sendSnapshot()` por `ctrl-ll` con corte por `bufferedAmount`; `host.js` limita `broadcastState()` a 30 Hz.
@@ -57,7 +63,7 @@ Estado de cada punto del análisis. Leyenda: `[ ]` pendiente, `[~]` en curso, `[
 - Eliminados `node_modules/ws`, su entrada en `node_modules/.package-lock.json` y referencias residuales; `package.json` sin `ws`. `tools/serve.mjs`: servidor estático mínimo solo para desarrollo/E2E (evita redirecciones de `npx serve` que perdían query).
 
 **Red (11-14)**
-- `public/js/net/ice-config.js`: modos `lan` (por defecto, `iceServers: []`), `stun` y `turn`; validación, `buildIceServers`, `publicIceInfo` (solo modo/STUN público/flag TURN) e `iceServersFromOffer` (solo STUN). Credenciales TURN solo en `localStorage` (`mm_ice_config_v1`); nunca viajan en la oferta/enlace/QR.
+- `public/js/net/ice-config.js`: modos `lan` (por defecto, `iceServers: []`), `stun` y `turn`; validación, `buildIceServers`, `publicIceInfo` (solo modo/STUN público/flag TURN) e `iceServersFromOffer` (solo STUN). Credenciales TURN solo en `localStorage` (`airgame_ice_config_v1`); nunca viajan en la oferta/enlace/QR.
 - Paneles "Conexión (ICE)" en `host.html` y `controller.html` con guardado/validación; en el mando botón **Regenerar respuesta** (reutiliza la última oferta) y aviso si la oferta pide TURN y el mando no lo tiene configurado.
 - `public/js/net/manual-peer.js`: temporizador de 12 s (`_armFailTimer`/`_clearFailTimer`) que pasa a `failed` si no conecta; guardas contra eventos de conexiones viejas al regenerar oferta. `host.js`/`controller.js` muestran aviso guiado según el modo ICE actual (LAN→STUN/TURN, STUN→TURN, TURN→revisar URL/credenciales).
 - Ruta real con `pc.getStats()` (`local`/`stun`/`relay`): el host refresca cada 3 s y la muestra en *Jugadores* y estado del slot; el mando la muestra en `#route-label` y en `#pair-status`. `refreshRoute()` en ambos peers.
