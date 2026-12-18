@@ -153,8 +153,11 @@ enlaces sin oferta y entra como mando con nombre; sin errores JS.
 
 El repo incluye `.github/workflows/pages.yml`: en cada push a `main` (o ejecución manual)
 configura Pages, sube `public/` como artefacto y lo despliega con `actions/deploy-pages`.
-En GitHub: **Settings → Pages → Source: GitHub Actions**. No hay secretos ni build: las rutas del
-sitio son relativas (`js/...`, `css/...`, `./`) para funcionar bajo `https://usuario.github.io/repo/`.
+En GitHub: **Settings → Pages → Source: GitHub Actions**. Ese paso es manual una sola vez: hasta
+habilitarlo, el job falla en **Configurar Pages** con `Resource not accessible by integration`
+(el `GITHUB_TOKEN` de Actions no puede crear el sitio por sí solo). Después re-ejecutá el workflow
+(o hacé un push). No hay secretos ni build: las rutas del sitio son relativas (`js/...`, `css/...`,
+`./`) para funcionar bajo `https://usuario.github.io/repo/`.
 Si usás un proyecto con rama distinta a `main`, ajustá el trigger del workflow.
 
 ## Agregar un juego
