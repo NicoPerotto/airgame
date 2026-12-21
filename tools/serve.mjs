@@ -5,7 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const root = path.resolve(process.argv[2] || 'public');
+const root = path.resolve(process.argv[2] || '.');
 const port = Number(process.argv[3] || process.env.PORT || 8080);
 
 const MIME = {

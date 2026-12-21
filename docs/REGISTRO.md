@@ -15,7 +15,7 @@ Estado de cada punto del análisis. Leyenda: `[ ]` pendiente, `[~]` en curso, `[
 - [x] 6. Portada: quitar el "código de sala" y los contadores falsos; flujo real por QR/enlace/oferta pegada
 - [x] 7. Controller: quitar la etiqueta "Sala"
 - [x] 8. README reescrito para la versión sin servidor
-- [x] 9. Despliegue a GitHub Pages desde `public/` (rama `main`, carpeta `/public`)
+- [x] 9. Despliegue a GitHub Pages desde la rama `main` y carpeta raíz `/`
 - [x] 10. Quitar `ws` de `node_modules`/dependencias residuales
 
 ## Red (Fases 3 y 4 del plan)
@@ -46,18 +46,17 @@ Estado de cada punto del análisis. Leyenda: `[ ]` pendiente, `[~]` en curso, `[
 
 - [x] 23. Tema compartido, fuentes OFL locales, marca nueva y layouts compactos en host y mando
 - [x] 24. El ping de los mandos ya no pisa el estado de la partida en el host
-
-## Despliegue simplificado
-
-- [x] 25. Publicar Pages directo desde `public/` (Deploy from a branch), sin workflow ni redirect raíz
+- [x] 25. Mover `public/` a la raíz y publicar Pages desde `main / (root)`
 
 ## Bitácora
 
-### 2026-12-21 — Pages directo desde /public
+### 2026-12-21 — Publica Pages desde la raíz
 
-- Se eliminó `.github/workflows/pages.yml` y el `index.html` de la raíz: la app se publica con **Deploy from a branch → `main` / `/public`**, sin Actions ni redirect.
-- `README.md`: sección de despliegue reescrita con el paso único en Settings → Pages y la nota de elegir una sola fuente de publicación.
-- `npm test` (17/17) y `npm run test:e2e` (45/45) no se ven afectados: no tocan Pages ni la raíz.
+- Se movió todo el contenido de `public/` a la raíz del repo (`index.html`, `host.html`, `controller.html`, `css/`, `fonts/`, `js/`, `vendor/`, `.nojekyll`, `mark.svg`) y se eliminó la carpeta `public/`.
+- `tools/serve.mjs` sirve desde `.` en lugar de `public/`.
+- Pages queda en **Deploy from a branch → `main` / `(root)`**, sin workflow de Actions.
+- `index.html` de la raíz es ahora la portada (ya no es un redirect).
+- `npm test` → **17/17**; `npm run test:e2e` → **45/45** sin cambios (no tocan Pages ni la raíz).
 
 ### 2026-12-21 — Rediseño visual, fuentes locales y fix de estado
 

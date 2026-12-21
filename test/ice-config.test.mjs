@@ -6,7 +6,7 @@ import {
   buildIceServers,
   publicIceInfo,
   iceServersFromOffer,
-} from '../public/js/net/ice-config.js';
+} from '../js/net/ice-config.js';
 
 test('ICE por defecto: modo LAN, sin STUN/TURN', () => {
   const cfg = defaultIceConfig();

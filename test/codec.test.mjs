@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { encodePayload, decodePayload } from '../public/js/net/codec.js';
+import { encodePayload, decodePayload } from '../js/net/codec.js';
 
 test('codec roundtrip small object', async () => {
   const obj = { v: 1, kind: 'offer', type: 'offer', sdp: 'v=0\r\no=- 123 2 IN IP4 127.0.0.1\r\ns=-\r\n' };

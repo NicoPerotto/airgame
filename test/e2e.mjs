@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-import { decodePayload } from '../public/js/net/codec.js';
+import { decodePayload } from '../js/net/codec.js';
 
 /* ------------------------------------------------------------------ */
 /* Servidor estatico de desarrollo (solo si no se pasa BASE externa)  */
@@ -11,7 +11,7 @@ const BASE = EXTERNAL_BASE || `http://localhost:${PORT}`;
 let serverProc = null;
 
 if (!EXTERNAL_BASE) {
-  serverProc = spawn(process.execPath, ['tools/serve.mjs', 'public', String(PORT)], {
+  serverProc = spawn(process.execPath, ['tools/serve.mjs', '.', String(PORT)], {
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   await new Promise((resolve, reject) => {

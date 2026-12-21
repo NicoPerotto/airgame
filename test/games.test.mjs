@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pong } from '../public/js/games/pong.js';
-import { bomberman } from '../public/js/games/bomberman.js';
-import { tanks } from '../public/js/games/tanks.js';
+import { pong } from '../js/games/pong.js';
+import { bomberman } from '../js/games/bomberman.js';
+import { tanks } from '../js/games/tanks.js';
 
 const DT = 1 / 60;
 const ctx = (inputs = {}, emit = () => {}) => ({ dt: DT, tick: 0, inputs, emit });

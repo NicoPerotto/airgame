@@ -111,38 +111,37 @@ Canales por par (el host crea la conexión):
 ## Estructura
 
 ```
-public/                        todo lo desplegable (estático, rutas relativas)
-  index.html                   portada: abrir pantalla o pegar enlace/oferta como mando
-  host.html                    pantalla anfitriona (autoridad)
-  controller.html              mando (celular)
-  .nojekyll                    evita procesado Jekyll en GitHub Pages
-  mark.svg                     marca de Airgame (favicon y cabeceras)
-  css/                         fonts.css, landing.css, host.css, controller.css
-  fonts/                       Nunito.woff2, Unbounded.woff2 y licencias OFL
-  js/
-    core.js                    loop fijo 60 Hz + renderer 2D + sanitize
-    input.js                   entradas (tacto, joystick, teclado, gamepad); heartbeat 80 ms
-    registry.js                catálogo de juegos
-    host.js                    host: fichas de slots, asistente de conexión único, ICE, snapshots, teclado local
-    controller.js              mando: conexión/juego, oferta/respuesta, opciones, proyección de snapshots
-    landing.js                 portada: pegar enlace/oferta y entrar como mando
-    games/                     pong.js, bomberman.js, tanks.js
-    net/
-      codec.js                 codec m1. (compresión + base64url) y URL del mando
-      signaling.js             oferta/respuesta manual (WebRTC), ICE desde config
-      manual-peer.js           ManualHostPeer / ManualControllerPeer: canales, RTT, ruta, timeout
-      ice-config.js            modos LAN/STUN/TURN, validación y persistencia local
-      qr.js                    generar/leer QR offline (vendor)
-  vendor/                      qrcode.js, jsQR.js (sin CDN)
-tools/serve.mjs                servidor estático mínimo solo para desarrollo/E2E
+index.html                   portada: abrir pantalla o pegar enlace/oferta como mando
+host.html                    pantalla anfitriona (autoridad)
+controller.html              mando (celular)
+.nojekyll                    evita procesado Jekyll en GitHub Pages
+mark.svg                     marca de Airgame (favicon y cabeceras)
+css/                         fonts.css, landing.css, host.css, controller.css
+fonts/                       Nunito.woff2, Unbounded.woff2 y licencias OFL
+js/
+  core.js                    loop fijo 60 Hz + renderer 2D + sanitize
+  input.js                   entradas (tacto, joystick, teclado, gamepad); heartbeat 80 ms
+  registry.js                catálogo de juegos
+  host.js                    host: fichas de slots, asistente de conexión único, ICE, snapshots, teclado local
+  controller.js              mando: conexión/juego, oferta/respuesta, opciones, proyección de snapshots
+  landing.js                 portada: pegar enlace/oferta y entrar como mando
+  games/                     pong.js, bomberman.js, tanks.js
+  net/
+    codec.js                 codec m1. (compresión + base64url) y URL del mando
+    signaling.js             oferta/respuesta manual (WebRTC), ICE desde config
+    manual-peer.js           ManualHostPeer / ManualControllerPeer: canales, RTT, ruta, timeout
+    ice-config.js            modos LAN/STUN/TURN, validación y persistencia local
+    qr.js                    generar/leer QR offline (vendor)
+  vendor/                    qrcode.js, jsQR.js (sin CDN)
+tools/serve.mjs              servidor estático mínimo solo para desarrollo/E2E
 test/
-  codec.test.mjs               codec m1.
-  games.test.mjs               reset y victoria con slots activos (Pong, Bomber, Tanques)
-  ice-config.test.mjs          LAN/STUN/TURN, validación y que TURN no viaje en la oferta
-  e2e.mjs                      Playwright: flujo manual completo oferta→respuesta→input
-docs/PLAN.md                   plan de trabajo
-docs/REGISTRO.md               registro de puntos aplicados y bitácora
-docs/GUIA-TURN.md              guía de TURN (coturn, credenciales, verificación)
+  codec.test.mjs             codec m1.
+  games.test.mjs             reset y victoria con slots activos (Pong, Bomber, Tanques)
+  ice-config.test.mjs        LAN/STUN/TURN, validación y que TURN no viaje en la oferta
+  e2e.mjs                    Playwright: flujo manual completo oferta→respuesta→input
+docs/PLAN.md                 plan de trabajo
+docs/REGISTRO.md             registro de puntos aplicados y bitácora
+docs/GUIA-TURN.md            guía de TURN (coturn, credenciales, verificación)
 ```
 
 ## Pruebas
@@ -172,16 +171,14 @@ scroll ni recortes en el asistente, incluidos 960×600 y 900×540) y el mando de
 
 ## Despliegue en GitHub Pages
 
-El sitio se publica directo desde `public/` con **Deploy from a branch**. En GitHub, una sola vez:
+El sitio se publica directo desde la raíz con **Deploy from a branch**. En GitHub, una sola vez:
 **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` /
-carpeta `/public` → Save**. No hay workflow, secretos ni build: cada push a `main` republica
-`public/` en la raíz del sitio (`https://usuario.github.io/airgame/`) y las rutas relativas
-(`js/...`, `css/...`, `./`) funcionan tal cual. `public/.nojekyll` evita el procesado de Jekyll.
+carpeta `/ (root)` → Save**. No hay workflow, secretos ni build: cada push a `main` republica
+la raíz del sitio (`https://usuario.github.io/airgame/`) y las rutas relativas
+(`js/...`, `css/...`, `./`) funcionan tal cual. `.nojekyll` evita el procesado de Jekyll.
 
-Elegí una sola fuente de publicación: si Pages está en modo branch, no debe haber además un
-workflow de Pages (fallaría al intentar desplegar). Si más adelante querés volver a GitHub
-Actions, cambiá la fuente a **GitHub Actions** y agregá un workflow que publique `public/`.
-Si usás una rama distinta a `main`, cambiá la rama en la configuración de Pages.
+Si Pages quedó en **GitHub Actions**, cambiá la fuente a **Deploy from a branch** y eliminá
+cualquier workflow de Pages para evitar despliegues duplicados.
 
 ## Agregar un juego
 
