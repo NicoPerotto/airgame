@@ -111,7 +111,6 @@ Canales por par (el host crea la conexión):
 ## Estructura
 
 ```
-index.html                     redirección de respaldo a public/ (solo si Pages usa branch)
 public/                        todo lo desplegable (estático, rutas relativas)
   index.html                   portada: abrir pantalla o pegar enlace/oferta como mando
   host.html                    pantalla anfitriona (autoridad)
@@ -141,7 +140,6 @@ test/
   games.test.mjs               reset y victoria con slots activos (Pong, Bomber, Tanques)
   ice-config.test.mjs          LAN/STUN/TURN, validación y que TURN no viaje en la oferta
   e2e.mjs                      Playwright: flujo manual completo oferta→respuesta→input
-.github/workflows/pages.yml    despliegue de public/ a GitHub Pages
 docs/PLAN.md                   plan de trabajo
 docs/REGISTRO.md               registro de puntos aplicados y bitácora
 docs/GUIA-TURN.md              guía de TURN (coturn, credenciales, verificación)
@@ -174,19 +172,16 @@ scroll ni recortes en el asistente, incluidos 960×600 y 900×540) y el mando de
 
 ## Despliegue en GitHub Pages
 
-El repo incluye `.github/workflows/pages.yml`: en cada push a `main` (o ejecución manual)
-configura Pages, sube `public/` como artefacto y lo despliega con `actions/deploy-pages`.
-En GitHub: **Settings → Pages → Source: GitHub Actions**. Ese paso es manual una sola vez: hasta
-habilitarlo, el job falla en **Configurar Pages** con `Resource not accessible by integration`
-(el `GITHUB_TOKEN` de Actions no puede crear el sitio por sí solo). Después re-ejecutá el workflow
-(o hacé un push). No hay secretos ni build: las rutas del sitio son relativas (`js/...`, `css/...`,
-`./`) para funcionar bajo `https://usuario.github.io/repo/`.
+El sitio se publica directo desde `public/` con **Deploy from a branch**. En GitHub, una sola vez:
+**Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` /
+carpeta `/public` → Save**. No hay workflow, secretos ni build: cada push a `main` republica
+`public/` en la raíz del sitio (`https://usuario.github.io/airgame/`) y las rutas relativas
+(`js/...`, `css/...`, `./`) funcionan tal cual. `public/.nojekyll` evita el procesado de Jekyll.
 
-Si Pages quedó en **Deploy from a branch**, GitHub publica la raíz del repo (renderiza el README) y
-compite con el workflow; el `index.html` de la raíz redirige a `public/` como respaldo para que la
-app funcione igual, pero lo recomendado es **Source: GitHub Actions** para servir `public/` directo
-en la raíz (`/airgame/`) y tener un solo deploy.
-Si usás un proyecto con rama distinta a `main`, ajustá el trigger del workflow.
+Elegí una sola fuente de publicación: si Pages está en modo branch, no debe haber además un
+workflow de Pages (fallaría al intentar desplegar). Si más adelante querés volver a GitHub
+Actions, cambiá la fuente a **GitHub Actions** y agregá un workflow que publique `public/`.
+Si usás una rama distinta a `main`, cambiá la rama en la configuración de Pages.
 
 ## Agregar un juego
 
