@@ -8,7 +8,7 @@ import { loadIceConfig, saveIceConfig, buildIceServers, publicIceInfo, validateI
 const $ = (s) => document.querySelector(s);
 
 const SLOTS = ['P1', 'P2', 'P3', 'P4'];
-const SLOT_COLORS = { P1: '#4dd0ff', P2: '#ff6b9d', P3: '#9d8bff', P4: '#7ee787' };
+const SLOT_COLORS = { P1: '#ff6fb5', P2: '#ffc53d', P3: '#3d8bfd', P4: '#7ee787' };
 const ROUTE_LABEL = { local: 'local', stun: 'STUN', relay: 'relevo', unknown: '?' };
 
 const params = new URLSearchParams(location.search);
@@ -220,16 +220,17 @@ function onPeerState(slot, s) {
   const p = ensureRemotePlayer(slot, s.playerId);
   if (s.name) p.name = s.name;
   if (s.state === 'connected') {
+    const firstConnect = !p.connected;
     p.connected = true;
     p.source = 'remote';
     if (Number.isFinite(s.rtt)) p.rtt = s.rtt;
     if (s.route) p.route = s.route;
-    // send slot assignment
+    // Reenviar slot y estado es idempotente y cubre el caso en que el evento
+    // "connected" llega antes de que el datachannel este abierto.
     const peer = state.peers.get(slot);
     peer?.send({ t: 'slot', slot });
-    // send current state immediately
     sendStateToPeer(slot);
-    setStatus(`${slot} conectado.`);
+    if (firstConnect && !state.running) setStatus(`${slot} conectado.`);
     if (state.pairSlot === slot) setTimeout(() => finishPairing(slot), 500);
   } else if (s.state === 'disconnected' || s.state === 'failed' || s.state === 'closed') {
     p.connected = false;
@@ -370,10 +371,11 @@ function renderGame() {
   const logicalH = game.height || 540;
 
   const canvas = $('#game-canvas');
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
   const rect = canvas.getBoundingClientRect();
   const cssW = Math.max(1, Math.round(rect.width));
   const cssH = Math.max(1, Math.round(rect.height));
+  // El canvas ocupa todo el escenario; limitamos la resolucion interna para no gastar de mas en 4K.
+  const dpr = Math.min(2, window.devicePixelRatio || 1, 2400 / cssW);
   const pxW = Math.round(cssW * dpr);
   const pxH = Math.round(cssH * dpr);
   if (canvas.width !== pxW || canvas.height !== pxH) {
@@ -419,7 +421,7 @@ function renderGame() {
 
   // letterbox bars
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#060a12';
+  ctx.fillStyle = '#06050c';
   if (ox > 0) { ctx.fillRect(0, 0, ox, cssH); ctx.fillRect(cssW - ox, 0, ox, cssH); }
   if (oy > 0) { ctx.fillRect(0, 0, cssW, oy); ctx.fillRect(0, cssH - oy, cssW, oy); }
 }
@@ -438,6 +440,7 @@ function bindKeyboard() {
     state.keys.delete(e.code);
   });
   window.addEventListener('blur', () => state.keys.clear());
+  window.addEventListener('resize', () => { if (!state.running) renderGame(); });
 }
 
 function shouldIgnoreKey(e) {
@@ -520,7 +523,7 @@ function renderSlots() {
     const name = ok ? esc(p.name) : (pairing ? 'vinculando...' : 'libre');
     const detail = ok ? slotSummary(p) : (pairing ? 'esperando mando' : '—');
     return `
-      <div class="slot ${ok ? 'ok' : ''} ${pairing ? 'pairing' : ''}">
+      <div class="slot ${ok ? 'ok' : ''} ${pairing ? 'pairing' : ''}" style="--slot:${SLOT_COLORS[slot]}">
         <span class="slot-name">${slot}</span>
         <span class="slot-name2">${name}</span>
         <span class="slot-state">${detail}</span>
@@ -550,10 +553,10 @@ function renderPairing() {
   box.innerHTML = `
     <div class="pair-card" id="pair-card">
       <div class="pair-head">
-        <b style="color:${SLOT_COLORS[slot]}">${slot}</b>
-        <span class="muted small" id="pair-status">Generando oferta...</span>
+        <b class="pair-slot" style="--slot:${SLOT_COLORS[slot]}">${slot}</b>
+        <span class="pair-state" id="pair-status">Generando oferta...</span>
       </div>
-      <canvas id="pair-qr" class="pair-qr"></canvas>
+      <div class="qr-shell"><canvas id="pair-qr" class="pair-qr"></canvas></div>
       <p class="pair-link">Enlace: <a id="pair-link" href="#" target="_blank" rel="noopener"></a></p>
       <div class="pair-actions">
         <button class="ghost small" id="btn-copy-link">Copiar enlace</button>
@@ -609,7 +612,7 @@ function pairMsg(msg, isErr = false) {
   const el = document.getElementById('pair-msg');
   if (!el) return;
   el.textContent = msg;
-  el.style.color = isErr ? '#ff9f9f' : '#9fb0cc';
+  el.style.color = isErr ? '#ff8a95' : '#b9a8ff';
 }
 
 async function handleGenerateOffer(slot) {
@@ -712,7 +715,7 @@ function finishPairing(slot) {
   state.pairLink = '';
   renderLobby();
   renderPairing();
-  setStatus(`${slot} conectado.`);
+  if (!state.running) setStatus(`${slot} conectado.`);
 }
 
 function cancelPairing() {
@@ -791,7 +794,7 @@ function bindIcePanel() {
     const el = $('#ice-status');
     if (!el) return;
     el.textContent = msg;
-    el.style.color = isError ? '#ff9f9f' : '#9fb0cc';
+    el.style.color = isError ? '#ff8a95' : '#b9a8ff';
   }
 }
 

@@ -306,9 +306,18 @@ try {
   /* ---------------- 9) Iniciar juego con 2 mandos ---------------- */
   await host.click('#btn-start');
   await host.waitForFunction(() => /Jugando/i.test(document.querySelector('#status')?.textContent || ''), null, { timeout: 5000 });
-  await sleep(400);
-  const tick = await host.evaluate(() => window.__airgameHost.tick);
+  let tick = 0;
+  try {
+    await host.waitForFunction(() => window.__airgameHost?.tick > 0, null, { timeout: 3000 });
+    tick = await host.evaluate(() => window.__airgameHost.tick);
+  } catch {}
   ok('Host inicia la partida con 2 mandos y simula ticks', tick > 0, `tick=${tick}`);
+  await sleep(1700);
+  const afterPing = await host.evaluate(() => ({
+    status: document.querySelector('#status')?.textContent || '',
+    running: window.__airgameHost.running,
+  }));
+  ok('El ping de los mandos no pisa el estado de la partida', afterPing.running && /Jugando/i.test(afterPing.status), afterPing.status);
 
   /* ---------------- 10) Mando: dialogo de opciones, ICE y regenerar ---------------- */
   await ctl.click('#btn-options');
@@ -490,7 +499,9 @@ try {
   ok('Teclado local opcional activa P1/P2 y permite jugar sin celulares', kbInfo.localCount === 2 && kbInfo.slots.length === 2 && kbInfo.slots.every((t) => /teclado/i.test(t)) && kbInfo.hintHidden === false && kbInfo.scrollOk, JSON.stringify({ local: kbInfo.localCount }));
   await kbHost.click('#btn-start');
   await kbHost.waitForFunction(() => /Jugando/i.test(document.querySelector('#status')?.textContent || ''), null, { timeout: 5000 });
-  await sleep(200);
+  try {
+    await kbHost.waitForFunction(() => window.__airgameHost?.tick > 0, null, { timeout: 3000 });
+  } catch {}
   const kbRun = await kbHost.evaluate(() => ({ tick: window.__airgameHost.tick, running: window.__airgameHost.running }));
   ok('Partida con teclado local inicia y simula', kbRun.running && kbRun.tick > 0, `tick=${kbRun.tick}`);
   await kbCtx.close();

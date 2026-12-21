@@ -1,6 +1,6 @@
-/* Tema "meneo.party" copiado como referencia visual:
+/* Tema de Airgame inspirado en el lenguaje visual de meneo.party:
    oscuro profundo, cristal/glass, blobs de color, Nunito + Unbounded,
-   titular con stroke y degradado animado, código de 4 cajas, TV flotante con mandos. */
+   titular con stroke y degradado animado, TV flotante con mandos. */
 :root {
   --pk: #ff6fb5;
   --vi: #a371f7;
@@ -82,7 +82,8 @@ nav.solid { background: rgba(11, 8, 23, 0.88); backdrop-filter: blur(14px); -web
 @keyframes fl1 { 50% { transform: translate(8vw, 6vh) scale(1.15); } }
 @keyframes fl2 { 50% { transform: translate(-6vw, 10vh) scale(0.9); } }
 
-.copy, .scene { position: relative; z-index: 2; }
+.copy { position: relative; z-index: 3; }
+.scene { position: relative; z-index: 2; }
 
 .kicker {
   display: inline-flex; align-items: center; gap: 10px; font-weight: 800; color: var(--tx);

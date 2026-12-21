@@ -15,6 +15,10 @@ Los mandos solo envían entradas y pintan lo que reciben. Cero simulación en el
 - Juegos originales con canvas y WebAudio propios: **Pong**, **Bomber Arena** y **Duelo de Tanques**
   (2 a 4 jugadores según el juego).
 
+La interfaz usa un tema oscuro violeta con paneles de cristal, píldoras y botones grandes.
+Las fuentes **Nunito** y **Unbounded** se sirven localmente desde `public/fonts/` con sus
+licencias OFL: no hay CDN ni peticiones externas para renderizar la app.
+
 ## Arranque local
 
 ```bash
@@ -113,7 +117,9 @@ public/                        todo lo desplegable (estático, rutas relativas)
   host.html                    pantalla anfitriona (autoridad)
   controller.html              mando (celular)
   .nojekyll                    evita procesado Jekyll en GitHub Pages
-  css/                         landing.css, host.css, controller.css
+  mark.svg                     marca de Airgame (favicon y cabeceras)
+  css/                         fonts.css, landing.css, host.css, controller.css
+  fonts/                       Nunito.woff2, Unbounded.woff2 y licencias OFL
   js/
     core.js                    loop fijo 60 Hz + renderer 2D + sanitize
     input.js                   entradas (tacto, joystick, teclado, gamepad); heartbeat 80 ms
@@ -149,18 +155,22 @@ npm run test:e2e     # Playwright headless; levanta tools/serve.mjs en :8099 si 
 ```
 
 `test:e2e` usa `BASE=http://localhost:8080` si se define (servidor ya corriendo) y `E2E_PORT` para
-elegir puerto propio. Cubre: portada sin código de sala ni contadores falsos; host en LAN por
-defecto y sin jugadores locales (0); opciones plegadas y sin panel `#players`; **Conectar mando**
-abre un único asistente (P1 → oferta QR/enlace con `#o=`); mando con nombre (sin etiqueta Sala)
-en pantalla de conexión → respuesta; aplicar respuesta → conexión, ruta local y pantalla de
-juego; checks de que host (1280×960) y mando (390×844) entran sin scroll; snapshot dibujado;
-input táctil sostenido y liberado llegan al host; Pong no inicia con un solo jugador; segundo
-mando toma P2 y la partida inicia; **Opciones** abre el diálogo con oferta manual, regenerar e
-ICE; guardar ICE en el mando y regenerar respuesta cierra el diálogo y vuelve a conexión; host
-regenera oferta, mando pega la nueva en Opciones y reconecta sin quedar mudo; P3 en modo TURN con
-metadata pública sin credenciales; aviso de TURN faltante; restauración a LAN; portada rechaza
-enlaces sin oferta y entra como mando; teclado local opcional (0/1/2) permite jugar sin
-celulares; sin errores JS.
+elegir puerto propio. Son **45 checks** y cubren: portada sin código de sala ni contadores falsos;
+host en LAN por defecto y sin jugadores locales (0); opciones plegadas y sin panel `#players`;
+**Conectar mando** abre un único asistente (P1 → oferta QR/enlace con `#o=`); mando con nombre
+(sin etiqueta Sala) en pantalla de conexión → respuesta; aplicar respuesta → conexión, ruta local
+y pantalla de juego; checks de que host (1280×960) y mando (390×844) entran sin scroll; snapshot
+dibujado; input táctil sostenido y liberado llegan al host; Pong no inicia con un solo jugador;
+segundo mando toma P2 y la partida inicia; **el ping periódico de los mandos no pisa el estado
+de la partida**; **Opciones** abre el diálogo con oferta manual, regenerar e ICE; guardar ICE en
+el mando y regenerar respuesta cierra el diálogo y vuelve a conexión; host regenera oferta, mando
+pega la nueva en Opciones y reconecta sin quedar mudo; P3 en modo TURN con metadata pública sin
+credenciales; aviso de TURN faltante; restauración a LAN; portada rechaza enlaces sin oferta y
+entra como mando; teclado local opcional (0/1/2) permite jugar sin celulares; sin errores JS.
+
+Además del E2E, la revisión visual con Playwright comprobó el host de 800×600 a 1920×1080 (sin
+scroll ni recortes en el asistente, incluidos 960×600 y 900×540) y el mando de 320×568 a
+844×390 (conexión, juego y opciones).
 
 ## Despliegue en GitHub Pages
 

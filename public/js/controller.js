@@ -275,14 +275,14 @@ function setPairStatus(msg, isError = false) {
   const el = $('#pair-status');
   if (!el) return;
   el.textContent = msg;
-  el.style.color = isError ? '#ff9f9f' : '#9fb0cc';
+  el.style.color = isError ? '#ff8a95' : '#b9a8ff';
 }
 
 function setDialogMsg(msg, isError = false) {
   const el = $('#dialog-msg');
   if (!el) return;
   el.textContent = msg || '';
-  el.style.color = isError ? '#ff9f9f' : '#9fb0cc';
+  el.style.color = isError ? '#ff8a95' : '#b9a8ff';
 }
 
 /* ---------------- ICE config ---------------- */
@@ -329,7 +329,7 @@ function bindIcePanel() {
     const el = $('#ice-status');
     if (!el) return;
     el.textContent = msg;
-    el.style.color = isError ? '#ff9f9f' : '#9fb0cc';
+    el.style.color = isError ? '#ff8a95' : '#b9a8ff';
   }
 }
 

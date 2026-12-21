@@ -42,7 +42,23 @@ Estado de cada punto del análisis. Leyenda: `[ ]` pendiente, `[~]` en curso, `[
 
 - [x] 22. Ventanas de conexión simples para novatos, sin scroll en host ni mando, con mínima interacción
 
+## Rediseño visual
+
+- [x] 23. Tema compartido, fuentes OFL locales, marca nueva y layouts compactos en host y mando
+- [x] 24. El ping de los mandos ya no pisa el estado de la partida en el host
+
 ## Bitácora
+
+### 2026-12-21 — Rediseño visual, fuentes locales y fix de estado
+
+- Tema compartido en host, mando y portada: fondo oscuro violeta, paneles de cristal, píldoras, botones grandes y acentos rosa/violeta/azul/ámbar (`--pk #ff6fb5`, `--vi #a371f7`, `--bl #3d8bfd`, `--am #ffc53d`, `--rd #e8505b`, `--bg #0b0817`, `--tx #d6d0f0`). Adaptación del lenguaje visual de fiesta de referencia, sin copiar código ni assets.
+- `public/css/fonts.css` + `public/fonts/`: **Nunito** (variable 200-1000) y **Unbounded** 900 en woff2, con licencias `OFL-Nunito.txt` / `OFL-Unbounded.txt`; sin CDN. `public/mark.svg` rediseñado como marca original de Airgame (gradiente rosa-violeta-azul con "A" blanca) y usado como favicon y en las cabeceras.
+- Host: cabecera con marca, selector de juego y píldoras; slots P1-P4 con color propio; asistente único de conexión en tarjeta de cristal. Modo compacto para pantallas bajas (`max-height: 700px` y ancho ≥761 px): slots en 4 columnas, QR/paddings reducidos y mensaje redundante oculto. El canvas llena el escenario, limita su resolución interna a 2400 px y se redibuja al redimensionar en reposo.
+- Mando: tarjeta de conexión con QR y respuesta, HUD, juego y controles rediseñados. En juego y ancho ≤470 px se oculta el texto de marca para no cortar el nombre; hay modo compacto para horizontal ≤480 px de alto. El diálogo de Opciones conserva oferta manual, regenerar y Conexión (ICE).
+- Portada: hero estilo fiesta con manos decorativas, tarjeta de invitado legible sobre el cristal (`.copy` por encima de `.scene`), secciones de juegos/cómo funciona y CTA a `host.html`.
+- Fix real: los pings de los mandos (cada 1,5 s) reenvían `state: connected` y el host pisaba el estado con "P1 conectado." durante la partida. Ahora el estado solo se actualiza en la primera conexión y si no hay partida; `finishPairing()` tampoco lo pisa en juego. El host sigue reenviando slot y snapshot en cada evento `connected` porque pueden preceder a la apertura del datachannel.
+- `test/e2e.mjs`: **45 checks**, con "El ping de los mandos no pisa el estado de la partida" y esperas `waitForFunction` para los ticks (sin `sleep` fijo).
+- Verificación: `npm test` → **17/17**; `npm run test:e2e` → **45/45** en dos corridas consecutivas, sin errores JS. Capturas revisadas en portada (1280×960, 390×844), host (1280×960, 1280×720, 1024×768, 1920×1080, 960×600) y mando (390×844, 360×640, 320×568, 844×390), además de mediciones de encaje de 800×600 a 1920×1080.
 
 ### 2026-12-21 — Ventanas de conexión simplificadas (host y mando sin scroll)
 

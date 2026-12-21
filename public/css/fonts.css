@@ -1,0 +1,16 @@
+/* Fuentes locales (OFL) para que Airgame se vea igual sin depender de internet. */
+@font-face {
+  font-family: Nunito;
+  src: url("../fonts/Nunito.woff2") format("woff2");
+  font-weight: 200 1000;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Unbounded;
+  src: url("../fonts/Unbounded.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
