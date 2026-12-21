@@ -62,7 +62,7 @@ test('ICE modo TURN: credenciales solo en buildIceServers, nunca en la info publ
   assert.deepEqual(iceServersFromOffer(info), [{ urls: 'stun:stun.example.org:3478' }]);
 });
 
-test('ICE validaciones: TURN exige URL valida, usuario y contrasena', () => {
+test('ICE validaciones: TURN exige URL valida, usuario y contraseña', () => {
   assert.match(validateIceConfig({ mode: 'turn', turnUrl: '', turnUser: 'u', turnPass: 'p' }) || '', /TURN/i);
   assert.match(validateIceConfig({ mode: 'turn', turnUrl: 'http://x', turnUser: 'u', turnPass: 'p' }) || '', /turn:/i);
   assert.match(validateIceConfig({ mode: 'turn', turnUrl: 'turn:x:3478', turnUser: '', turnPass: 'p' }) || '', /usuario/i);

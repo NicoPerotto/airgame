@@ -21,21 +21,21 @@ LAN → STUN → TURN. En TURN el aviso pide revisar URL/credenciales y regenera
 
 Hay que configurar **ambos lados** (host y mando), cada uno en su propio navegador:
 
-1. Abrí el panel **Conexión (ICE)** (en `host.html` está siempre visible; en `controller.html`
-   está dentro de *Conexión manual* → desplegable **Conexión (ICE)**).
+1. Abrí **Opciones → Conexión (ICE)**: en `host.html`, desplegable **Opciones** de la columna
+   derecha; en `controller.html`, botón **Opciones** (diálogo).
 2. Elegí **Modo**:
    - `LAN (sin STUN)`: no usa servidores ICE.
    - `STUN`: completá **STUN**, por ejemplo `stun:stun.example.org:3478` (o el de tu proveedor).
    - `TURN (STUN + relevo)`: completá **STUN**, **TURN URL** (`turn:host:3478` o
      `turns:host:5349`), **Usuario** y **Contraseña**.
-3. Pulsá **Guardar configuración**. Se guarda solo en `localStorage` del navegador
+3. Pulsá **Guardar conexión**. Se guarda solo en `localStorage` del navegador
    (`airgame_ice_config_v1`). El mensaje confirma y recuerda regenerar.
-4. **Host**: pulsá **Generar oferta** en el slot (o **Agregar mando**) para el slot deseado.
-   La oferta nueva usa la configuración ICE recién guardada.
-5. **Mando**: si ya tenía una oferta, pulsá **Regenerar respuesta** para usar la nueva config
-   con la misma oferta. Si el host regeneró la oferta, abrí el nuevo enlace o pegá la oferta
-   nueva en *Pegar oferta manualmente* y pulsá **Generar respuesta**.
-6. Devolvé la respuesta al host (QR o texto) y pulsá **Aplicar respuesta**.
+4. **Host**: si no hay asistente abierto, pulsá **Conectar mando**; si ya está abierto, pulsá
+   **Regenerar oferta**. La oferta nueva usa la configuración ICE recién guardada.
+5. **Mando**: si ya tenía una oferta, abrí **Opciones** y pulsá **Regenerar respuesta** para usar
+   la nueva config con la misma oferta. Si el host regeneró la oferta, abrí el nuevo enlace o en
+   **Opciones → Pegar oferta manualmente** pegá la oferta nueva y pulsá **Generar respuesta**.
+6. Devolvé la respuesta al host (QR o texto) y pulsá **Conectar**.
 
 Notas importantes:
 
@@ -44,8 +44,8 @@ Notas importantes:
   dispositivo por separado.
 - Si un mando en modo LAN/STUN recibe una oferta que pide TURN, lo avisa y pide configurar TURN
   y regenerar la respuesta.
-- El host muestra la **ruta real** detectada con `pc.getStats()` en *Jugadores* y en el estado del
-  slot: `local`, `STUN` o `relevo` (relay). El mando también muestra `Ruta: ...` en el pie.
+- El host muestra la **ruta real** detectada con `pc.getStats()` en las fichas de *Jugadores*:
+  `local`, `STUN` o `relevo` (relay). El mando también muestra `Ruta: ...` en el pie.
   Para confirmar que TURN está funcionando, la ruta debe figurar como **relevo**.
 - Para pruebas locales, `localhost` suele conectar por `local` aunque configures TURN; la ruta
   `relevo` se ve entre dispositivos en redes distintas o forzando `iceTransportPolicy: 'relay'`
@@ -123,20 +123,20 @@ y reiniciá coturn.
 
 Si no querés administrar coturn, servicios como Metered, Twilio (Network Traversal), Cloudflare
 (Calls/TURN) o similares entregan URL `turn:`/`turns:`, usuario y contraseña. Copiá esos datos
-en el panel **Conexión (ICE)** en modo TURN. Revisá cuotas, expiración de credenciales y consumo
+en **Opciones → Conexión (ICE)** en modo TURN. Revisá cuotas, expiración de credenciales y consumo
 de ancho de banda: todo el tráfico de la partida pasa por el TURN cuando la ruta es `relevo`.
 
 ## 4. Verificación y diagnóstico
 
 1. Host y mando con modo TURN + STUN configurados y guardados; regenerá oferta y respuesta.
 2. Al conectar, mirá la ruta:
-   - Host: *Jugadores* (`remoto - Xms - relevo`) y el estado del slot (`conectado - relevo`).
+   - Host: ficha del slot en *Jugadores* (por ejemplo `Ana` / `1ms · relevo`).
    - Mando: pie de página `Ruta: relevo`.
 3. Si queda `Sin conexión` o `failed`:
    - Revisá que la URL TURN empiece con `turn:` o `turns:` y el puerto/rango UDP esté abierto.
    - Confirmá usuario/contraseña y `external-ip` en coturn.
-   - Mirá el aviso del panel: si estás en LAN sugiere STUN/TURN; en STUN sugiere TURN; en TURN
-     pide revisar URL y credenciales.
+   - Mirá el aviso del asistente o del mando: si estás en LAN sugiere STUN/TURN; en STUN sugiere
+     TURN; en TURN pide revisar URL y credenciales.
    - El tiempo límite de conexión es de 12 s: al agotarse, se muestra el aviso y se puede
      regenerar oferta/respuesta sin recargar la página.
 4. Para limpiar credenciales de un dispositivo: cambiá el modo a **LAN** y guardá, o borrá los

@@ -45,7 +45,7 @@ export function validateIceConfig(cfg) {
   if (c.mode === 'turn') {
     if (!c.turnUrl) return 'Indica la URL TURN (ej: turn:tu-servidor:3478).';
     if (!/^turns?:/.test(c.turnUrl)) return 'La URL TURN debe empezar con turn: o turns:.';
-    if (!c.turnUser || !c.turnPass) return 'Indica usuario y contrasena TURN.';
+    if (!c.turnUser || !c.turnPass) return 'Indica usuario y contraseña TURN.';
   }
   if (c.stunUrl && !/^stuns?:/.test(c.stunUrl)) return 'La URL STUN debe empezar con stun: o stuns:.';
   return null;

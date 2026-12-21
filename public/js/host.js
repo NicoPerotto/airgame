@@ -29,6 +29,10 @@ const state = {
   peers: new Map(),
   scan: { slot: null, stream: null, abort: null },
   ice: loadIceConfig(),
+  // asistente de conexion: un solo slot a la vez
+  pairSlot: null,
+  pairOffer: '',
+  pairLink: '',
   lastStateAt: 0,
   lastRouteAt: 0,
 };
@@ -44,12 +48,12 @@ function init() {
   bindUI();
   bindKeyboard();
   loadGame(state.gameId);
-  ensureLocalPlayers(Number($('#local-players').value) || 2);
+  ensureLocalPlayers(Number($('#local-players').value) || 0);
   renderLobby();
   renderPairing();
   bindIcePanel();
   renderGame();
-  setStatus('Listo. Elige juego y pulsa "Iniciar / Reiniciar".');
+  setStatus('Listo. Conectá un mando o pulsá Iniciar.');
 }
 
 function bindUI() {
@@ -61,9 +65,11 @@ function bindUI() {
     renderGame();
   });
   $('#local-players').addEventListener('change', (e) => {
-    ensureLocalPlayers(Number(e.target.value) || 1);
+    ensureLocalPlayers(Number(e.target.value) || 0);
     renderLobby();
+    renderPairing();
   });
+  $('#btn-add-controller').addEventListener('click', addNextController);
   $('#btn-start').addEventListener('click', () => startGame());
   $('#btn-pause').addEventListener('click', () => togglePause());
 }
@@ -89,8 +95,8 @@ function ensureLocalPlayers(count) {
       state.inputs.delete(slot);
     }
   }
-  // Add needed local players
-  for (let i = 0; i < count && i < SLOTS.length; i++) {
+  // Add needed local players (solo P1/P2 tienen teclas asignadas)
+  for (let i = 0; i < Math.min(count, 2); i++) {
     const slot = SLOTS[i];
     if (!state.players.has(slot)) {
       state.players.set(slot, {
@@ -107,6 +113,8 @@ function ensureLocalPlayers(count) {
       if (p && p.source === 'local') p.connected = true;
     }
   }
+  const hint = $('#keyboard-hint');
+  if (hint) hint.hidden = count === 0;
 }
 
 function slotIndex(slot) { return SLOTS.indexOf(slot); }
@@ -114,14 +122,9 @@ function slotIndex(slot) { return SLOTS.indexOf(slot); }
 function startGame() {
   const def = getGame(state.gameId);
   const min = def.minPlayers || 1;
-  const connected = connectedSlots();
-  if (connected.length < min) {
-    // auto-ensure enough local players for convenience
-    ensureLocalPlayers(Math.max(min, Number($('#local-players').value) || min));
-  }
   const connected2 = connectedSlots();
   if (connected2.length < min) {
-    setStatus(`Faltan jugadores: ${def.name} necesita al menos ${min}.`, true);
+    setStatus(`Faltan jugadores: ${def.name} necesita al menos ${min}. Conectá otro mando o activá teclado en Opciones.`, true);
     return;
   }
 
@@ -227,6 +230,7 @@ function onPeerState(slot, s) {
     // send current state immediately
     sendStateToPeer(slot);
     setStatus(`${slot} conectado.`);
+    if (state.pairSlot === slot) setTimeout(() => finishPairing(slot), 500);
   } else if (s.state === 'disconnected' || s.state === 'failed' || s.state === 'closed') {
     p.connected = false;
     if (Number.isFinite(s.rtt)) p.rtt = s.rtt;
@@ -234,12 +238,12 @@ function onPeerState(slot, s) {
     if (s.state === 'failed') {
       const mode = loadIceConfig().mode;
       const tip = mode === 'lan'
-        ? 'La conexion fallo o vencio el tiempo limite. Proba el modo STUN o TURN en "Conexion (ICE)" y regenera la oferta.'
+        ? 'No se pudo conectar en esta red. Abrí Opciones, probá STUN o TURN y regenerá la oferta.'
         : mode === 'stun'
-          ? 'La conexion fallo con STUN. Proba el modo TURN en "Conexion (ICE)" y regenera la oferta.'
-          : 'La conexion fallo con TURN. Revisa URL y credenciales en "Conexion (ICE)" y regenera la oferta.';
-      pairMsg(slot, tip, true);
-      setStatus('Conexion WebRTC fallida o agotada. Revisa el modo de conexion (ICE).', true);
+          ? 'No se pudo conectar con STUN. Abrí Opciones, probá TURN y regenerá la oferta.'
+          : 'No se pudo conectar con TURN. Revisá URL y credenciales en Opciones y regenerá la oferta.';
+      if (state.pairSlot === slot) pairMsg(tip, true);
+      setStatus('Conexión fallida. Revisá Opciones > Conexión (ICE).', true);
     }
   } else if (s.state === 'waiting-answer') {
     p.connected = false;
@@ -495,101 +499,97 @@ function submitInput(slot, input) {
 function renderLobby() {
   $('#game-select').value = state.gameId;
   renderSlots();
-  renderPlayers();
+}
+
+function slotSummary(p) {
+  if (!p?.connected) return '—';
+  if (p.source === 'local') return 'teclado';
+  const parts = [];
+  if (p.rtt != null) parts.push(p.rtt + 'ms');
+  if (p.route) parts.push(ROUTE_LABEL[p.route] || p.route);
+  return parts.length ? parts.join(' · ') : 'conectado';
 }
 
 function renderSlots() {
   const grid = $('#slots-grid');
-  const connected = connectedSlots();
+  if (!grid) return;
   grid.innerHTML = SLOTS.map((slot) => {
     const p = state.players.get(slot);
-    const ok = p && p.connected;
+    const ok = !!(p && p.connected);
+    const pairing = state.pairSlot === slot && !ok;
+    const name = ok ? esc(p.name) : (pairing ? 'vinculando...' : 'libre');
+    const detail = ok ? slotSummary(p) : (pairing ? 'esperando mando' : '—');
     return `
-      <div class="slot ${ok ? 'ok' : ''}">
+      <div class="slot ${ok ? 'ok' : ''} ${pairing ? 'pairing' : ''}">
         <span class="slot-name">${slot}</span>
-        <span class="slot-name2">${ok ? esc(p.name) : 'vacio'}</span>
-        <span class="slot-state">${ok ? (p.source === 'local' ? 'teclado local' : 'conectado') : '---'}</span>
+        <span class="slot-name2">${name}</span>
+        <span class="slot-state">${detail}</span>
       </div>`;
   }).join('');
 }
 
-function renderPlayers() {
-  const box = $('#players');
-  const list = [...state.players.values()];
-  if (!list.length) {
-    box.innerHTML = '<p class="muted">No hay jugadores.</p>';
-    return;
-  }
-  box.innerHTML = list.map((p) => `
-    <div class="player">
-      <b style="color:${SLOT_COLORS[p.slot] || '#fff'}">${esc(p.slot)}</b>
-      <span>${esc(p.name)}</span>
-      <span class="dot ${p.connected ? 'on' : 'off'}"></span>
-      <span class="muted small">${p.source}${p.rtt != null ? ' - ' + p.rtt + 'ms' : ''}${p.route ? ' - ' + (ROUTE_LABEL[p.route] || p.route) : ''}</span>
-    </div>`).join('');
+function nextFreeSlot() {
+  return SLOTS.find((slot) => !state.players.get(slot)?.connected) || null;
 }
 
 function renderPairing() {
   const box = $('#pairing');
+  const addBtn = $('#btn-add-controller');
   if (!box) return;
+  const slot = state.pairSlot;
+  const free = nextFreeSlot();
+  if (addBtn) {
+    addBtn.style.display = slot ? 'none' : '';
+    addBtn.disabled = !free;
+    addBtn.textContent = free ? 'Conectar mando' : '4 mandos conectados';
+  }
+  if (!slot) {
+    box.innerHTML = `<p class="empty">${free ? 'Pulsá "Conectar mando" para sumar un celular.' : 'Todos los mandos ya están conectados.'}</p>`;
+    return;
+  }
   box.innerHTML = `
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
-      <button class="primary" id="btn-add-controller">Agregar mando</button>
-      <span class="muted small">Toma el siguiente slot libre y genera su oferta.</span>
-    </div>` + SLOTS.map((slot) => `
-    <div class="pair-card" id="pair-${slot}" style="border:1px solid #26324a;border-radius:10px;padding:12px;margin-top:10px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <div class="pair-card" id="pair-card">
+      <div class="pair-head">
         <b style="color:${SLOT_COLORS[slot]}">${slot}</b>
-        <span class="muted small" id="pair-status-${slot}">sin oferta</span>
+        <span class="muted small" id="pair-status">Generando oferta...</span>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-        <button class="ghost" data-pair-generate="${slot}">Generar oferta</button>
-        <button class="ghost" data-pair-scan="${slot}">Escanear respuesta</button>
+      <canvas id="pair-qr" class="pair-qr"></canvas>
+      <p class="pair-link">Enlace: <a id="pair-link" href="#" target="_blank" rel="noopener"></a></p>
+      <div class="pair-actions">
+        <button class="ghost small" id="btn-copy-link">Copiar enlace</button>
+        <button class="ghost small" id="btn-regen-offer">Regenerar oferta</button>
+        <button class="ghost small" id="btn-cancel-pair">Cancelar</button>
       </div>
-      <div style="margin-top:8px;display:none;" id="pair-offer-wrap-${slot}">
-        <canvas id="pair-qr-${slot}" style="max-width:220px;width:100%;height:auto;background:#fff;border-radius:8px;display:block;"></canvas>
-        <p class="muted small" style="margin-top:6px;word-break:break-all;">Enlace: <a id="pair-link-${slot}" href="#" target="_blank" rel="noopener"></a></p>
-        <details style="margin-top:6px;">
-          <summary class="muted small">Ver texto de oferta</summary>
-          <textarea id="pair-offer-text-${slot}" readonly style="width:100%;min-height:70px;margin-top:6px;font-size:11px;"></textarea>
-        </details>
+      <details class="offer-text">
+        <summary>Ver texto de oferta</summary>
+        <textarea id="pair-offer-text" readonly></textarea>
+      </details>
+      <label class="field">
+        <span>Respuesta del celular (pegá el texto o escaneá su QR)</span>
+        <textarea id="pair-answer" class="pair-answer" placeholder="Pegá acá la respuesta (m1...)"></textarea>
+      </label>
+      <div class="pair-actions">
+        <button class="primary" id="btn-apply-answer">Conectar</button>
+        <button class="ghost" id="btn-scan-answer">Escanear QR</button>
       </div>
-      <div style="margin-top:8px;">
-        <label class="muted small" style="display:block;margin-bottom:4px;">Respuesta del mando (pegar texto):</label>
-        <textarea id="pair-answer-${slot}" placeholder="Pega aqui la respuesta del celular" style="width:100%;min-height:70px;font-size:11px;"></textarea>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
-          <button class="primary" data-pair-apply="${slot}">Aplicar respuesta</button>
-          <button class="ghost" data-pair-copy-offer="${slot}">Copiar oferta</button>
-        </div>
+      <div id="pair-scan-wrap" class="pair-scan" hidden>
+        <video id="pair-video" autoplay playsinline muted></video>
+        <div><button class="ghost small" id="btn-scan-stop">Detener cámara</button></div>
       </div>
-      <div id="pair-scan-wrap-${slot}" style="display:none;margin-top:8px;">
-        <video id="pair-video-${slot}" autoplay playsinline muted style="width:100%;max-width:320px;border-radius:8px;background:#000;"></video>
-        <div style="margin-top:6px;"><button class="ghost" data-pair-scan-stop="${slot}">Detener camara</button></div>
-      </div>
-      <p class="muted small" id="pair-msg-${slot}" style="margin-top:6px;"></p>
-    </div>
-  `).join('');
-
-  document.getElementById('btn-add-controller')?.addEventListener('click', addNextController);
-  box.querySelectorAll('[data-pair-generate]').forEach(btn => {
-    btn.addEventListener('click', () => handleGenerateOffer(btn.getAttribute('data-pair-generate')));
-  });
-  box.querySelectorAll('[data-pair-apply]').forEach(btn => {
-    btn.addEventListener('click', () => handleApplyAnswer(btn.getAttribute('data-pair-apply')));
-  });
-  box.querySelectorAll('[data-pair-copy-offer]').forEach(btn => {
-    btn.addEventListener('click', () => handleCopyOffer(btn.getAttribute('data-pair-copy-offer')));
-  });
-  box.querySelectorAll('[data-pair-scan]').forEach(btn => {
-    btn.addEventListener('click', () => handleScanAnswer(btn.getAttribute('data-pair-scan')));
-  });
-  box.querySelectorAll('[data-pair-scan-stop]').forEach(btn => {
-    btn.addEventListener('click', () => stopScan());
-  });
+      <p class="pair-msg" id="pair-msg"></p>
+    </div>`;
+  const on = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
+  on('btn-copy-link', copyPairLink);
+  on('btn-regen-offer', () => handleGenerateOffer(slot));
+  on('btn-cancel-pair', cancelPairing);
+  on('btn-apply-answer', () => handleApplyAnswer(slot));
+  on('btn-scan-answer', () => handleScanAnswer(slot));
+  on('btn-scan-stop', stopScan);
 }
 
 function renderPairingStatus(slot) {
-  const el = document.getElementById(`pair-status-${slot}`);
+  if (state.pairSlot !== slot) return;
+  const el = document.getElementById('pair-status');
   if (!el) return;
   const peer = state.peers.get(slot);
   const p = state.players.get(slot);
@@ -599,91 +599,97 @@ function renderPairingStatus(slot) {
     return;
   }
   if (!peer) { el.textContent = 'sin oferta'; return; }
-  el.textContent = peer.connected ? 'conectado' : 'esperando respuesta...';
+  if (peer.connected) { el.textContent = 'conectado'; return; }
+  if (peer.state === 'connecting' || peer.state === 'connected') { el.textContent = 'conectando...'; return; }
+  if (peer.state === 'failed' || peer.state === 'disconnected' || peer.state === 'closed') { el.textContent = 'sin conexión'; return; }
+  el.textContent = 'esperando respuesta...';
 }
 
-function pairMsg(slot, msg, isErr = false) {
-  const el = document.getElementById(`pair-msg-${slot}`);
+function pairMsg(msg, isErr = false) {
+  const el = document.getElementById('pair-msg');
   if (!el) return;
   el.textContent = msg;
   el.style.color = isErr ? '#ff9f9f' : '#9fb0cc';
 }
 
 async function handleGenerateOffer(slot) {
+  if (!slot) return;
+  if (state.pairSlot !== slot) {
+    state.pairSlot = slot;
+    state.pairOffer = '';
+    state.pairLink = '';
+    renderLobby();
+    renderPairing();
+  }
   try {
-    pairMsg(slot, 'Generando oferta...');
-    // mark slot as remote placeholder (takes over from local)
-    const existing = state.players.get(slot);
-    if (existing && existing.source === 'local') {
-      // keep local until connected? better reserve slot as remote
-    }
+    pairMsg('Generando oferta...');
     ensureRemotePlayer(slot, null);
     renderLobby();
 
     const { payload, link } = await createOfferForSlot(slot);
-    const wrap = document.getElementById(`pair-offer-wrap-${slot}`);
-    const canvas = document.getElementById(`pair-qr-${slot}`);
-    const linkEl = document.getElementById(`pair-link-${slot}`);
-    const textEl = document.getElementById(`pair-offer-text-${slot}`);
-    if (wrap) wrap.style.display = 'block';
+    state.pairOffer = payload;
+    state.pairLink = link;
+    const canvas = document.getElementById('pair-qr');
+    const linkEl = document.getElementById('pair-link');
+    const textEl = document.getElementById('pair-offer-text');
     if (textEl) textEl.value = payload;
-    if (linkEl) { linkEl.href = link; linkEl.textContent = link.length > 80 ? link.slice(0, 80) + '...' : link; }
+    if (linkEl) { linkEl.href = link; linkEl.textContent = link; }
     if (canvas) {
       try { await renderQrToCanvas(canvas, link, { scale: 4 }); }
       catch (e) { console.warn('QR render failed, trying payload only', e); try { await renderQrToCanvas(canvas, payload, { scale: 4 }); } catch {} }
     }
     renderPairingStatus(slot);
-    pairMsg(slot, 'Oferta lista. Escanea el QR o abre el enlace en el celular, luego pega/escanea la respuesta.');
+    pairMsg('Oferta lista. Mostrá el QR o abrí el enlace en el celular; luego pegá o escaneá su respuesta.');
   } catch (err) {
     console.error(err);
-    pairMsg(slot, 'Error al generar oferta: ' + (err?.message || err), true);
+    pairMsg('Error al generar oferta: ' + (err?.message || err), true);
   }
 }
 
 async function handleApplyAnswer(slot) {
-  const ta = document.getElementById(`pair-answer-${slot}`);
+  const ta = document.getElementById('pair-answer');
   const text = (ta?.value || '').trim();
-  if (!text) { pairMsg(slot, 'Pega la respuesta del mando primero.', true); return; }
+  if (!text) { pairMsg('Pegá la respuesta del mando primero.', true); return; }
   try {
-    pairMsg(slot, 'Aplicando respuesta...');
+    pairMsg('Aplicando respuesta...');
     await applyAnswerForSlot(slot, text);
-    pairMsg(slot, 'Respuesta aplicada. Esperando conexion...');
+    pairMsg('Respuesta aplicada. Esperando conexión...');
     renderPairingStatus(slot);
   } catch (err) {
     console.error(err);
-    pairMsg(slot, 'Error: ' + (err?.message || err), true);
+    pairMsg('Error: ' + (err?.message || err), true);
   }
 }
 
-async function handleCopyOffer(slot) {
-  const text = (document.getElementById(`pair-offer-text-${slot}`)?.value || '').trim();
-  if (!text) { pairMsg(slot, 'No hay oferta generada.', true); return; }
-  try { await navigator.clipboard.writeText(text); pairMsg(slot, 'Oferta copiada.'); }
-  catch { pairMsg(slot, 'No se pudo copiar. Copiala manualmente.', true); }
+async function copyPairLink() {
+  if (!state.pairLink) { pairMsg('No hay enlace para copiar.', true); return; }
+  try { await navigator.clipboard.writeText(state.pairLink); pairMsg('Enlace copiado.'); }
+  catch { pairMsg('No se pudo copiar. Usá "Ver texto de oferta".', true); }
 }
 
 async function handleScanAnswer(slot) {
   try {
     stopScan();
-    const wrap = document.getElementById(`pair-scan-wrap-${slot}`);
-    const video = document.getElementById(`pair-video-${slot}`);
+    const wrap = document.getElementById('pair-scan-wrap');
+    const video = document.getElementById('pair-video');
     if (!wrap || !video) return;
-    wrap.style.display = 'block';
-    pairMsg(slot, 'Abriendo camara...');
+    wrap.hidden = false;
+    document.getElementById('pair-card')?.classList.add('scanning');
+    pairMsg('Abriendo cámara...');
     const stream = await startCamera(video);
     const abort = new AbortController();
     state.scan = { slot, stream, abort };
-    pairMsg(slot, 'Escaneando QR de respuesta...');
+    pairMsg('Escaneando QR de respuesta...');
     const value = await scanQrFromVideo(video, { signal: abort.signal });
-    if (!value) { pairMsg(slot, 'Escaneo detenido.'); return; }
-    const ta = document.getElementById(`pair-answer-${slot}`);
+    if (!value) { stopScan(); pairMsg('Escaneo detenido.'); return; }
+    const ta = document.getElementById('pair-answer');
     if (ta) ta.value = value.trim();
-    pairMsg(slot, 'Respuesta escaneada. Aplicando...');
+    pairMsg('Respuesta escaneada. Conectando...');
     stopScan();
     await handleApplyAnswer(slot);
   } catch (err) {
     console.error(err);
-    pairMsg(slot, 'No se pudo escanear: ' + (err?.message || err), true);
+    pairMsg('No se pudo escanear: ' + (err?.message || err), true);
     stopScan();
   }
 }
@@ -691,20 +697,55 @@ async function handleScanAnswer(slot) {
 function stopScan() {
   if (state.scan?.abort) try { state.scan.abort.abort(); } catch {}
   if (state.scan?.stream) stopCamera(state.scan.stream);
-  const slot = state.scan?.slot;
   state.scan = { slot: null, stream: null, abort: null };
+  document.getElementById('pair-card')?.classList.remove('scanning');
+  const wrap = document.getElementById('pair-scan-wrap');
+  if (wrap) wrap.hidden = true;
+}
+
+function finishPairing(slot) {
+  if (state.pairSlot !== slot) return;
+  const p = state.players.get(slot);
+  if (!p?.connected) return;
+  state.pairSlot = null;
+  state.pairOffer = '';
+  state.pairLink = '';
+  renderLobby();
+  renderPairing();
+  setStatus(`${slot} conectado.`);
+}
+
+function cancelPairing() {
+  const slot = state.pairSlot;
+  stopScan();
+  state.pairSlot = null;
+  state.pairOffer = '';
+  state.pairLink = '';
   if (slot) {
-    const wrap = document.getElementById(`pair-scan-wrap-${slot}`);
-    if (wrap) wrap.style.display = 'none';
+    const p = state.players.get(slot);
+    if (p && p.source === 'remote' && !p.connected) {
+      state.players.delete(slot);
+      state.inputs.delete(slot);
+      const peer = state.peers.get(slot);
+      if (peer) { try { peer.close(false); } catch {} state.peers.delete(slot); }
+      ensureLocalPlayers(Number($('#local-players').value) || 0);
+    }
   }
+  renderLobby();
+  renderPairing();
+  setStatus('Listo. Conectá un mando o pulsá Iniciar.');
 }
 
 function addNextController() {
-  const free = SLOTS.find((slot) => !state.players.get(slot)?.connected);
-  if (free) { handleGenerateOffer(free); return; }
-  const local = SLOTS.find((slot) => state.players.get(slot)?.source === 'local');
-  if (local) { handleGenerateOffer(local); return; }
-  setStatus('Los 4 slots ya tienen mando remoto.', true);
+  if (state.pairSlot) return;
+  const free = nextFreeSlot();
+  if (!free) { setStatus('Los 4 slots ya tienen mando.', true); return; }
+  state.pairSlot = free;
+  state.pairOffer = '';
+  state.pairLink = '';
+  renderLobby();
+  renderPairing();
+  handleGenerateOffer(free);
 }
 
 /* ---------------- ICE config ---------------- */
@@ -726,7 +767,7 @@ function bindIcePanel() {
   turnPass.value = cfg.turnPass;
 
   const refresh = () => {
-    turnFields.style.display = mode.value === 'turn' ? 'block' : 'none';
+    turnFields.hidden = mode.value !== 'turn';
     stun.disabled = mode.value === 'lan';
   };
   refresh();
@@ -743,7 +784,7 @@ function bindIcePanel() {
     const err = validateIceConfig(next);
     if (err) { iceStatus(err, true); return; }
     state.ice = saveIceConfig(next);
-    iceStatus('Guardado. Regenera la oferta de cada mando para aplicar el cambio.', false);
+    iceStatus('Guardado. Regenerá la oferta del mando que estés conectando.', false);
   });
 
   function iceStatus(msg, isError) {

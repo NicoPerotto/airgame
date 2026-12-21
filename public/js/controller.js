@@ -17,6 +17,7 @@ const state = {
   connected: false,
   lastRtt: null,
   lastState: null,
+  route: null,
   logical: { w: 960, h: 540 },
   gameId: 'pong',
   peer: null,
@@ -27,6 +28,12 @@ const state = {
 
 const canvas = $('#game-canvas');
 const ctx = canvas.getContext('2d');
+const appEl = $('#app');
+const pairPanel = $('#pair-panel');
+const playArea = $('#play-area');
+const optionsDialog = $('#options-dialog');
+const offerDetails = $('#offer-details');
+const offerInput = $('#offer-input');
 
 init();
 
@@ -48,6 +55,7 @@ function getOrCreatePlayerId() {
 async function init() {
   $('#player-name').textContent = name;
   setStatus('Esperando oferta del host...', false);
+  showPairScreen();
 
   // Input
   state.input = new InputLayer({ mode: 'controller', playerId, rateHz: 60, enableMotion: false });
@@ -68,14 +76,20 @@ async function init() {
     onMessage: onPeerMessage,
   });
 
-  $('#btn-copy-answer').addEventListener('click', copyAnswer);
-  $('#btn-regen-answer').addEventListener('click', () => {
-    if (!state.offerText) { setPairStatus('No hay oferta para regenerar. Pega la oferta del host.', true); return; }
-    acceptOfferText(state.offerText);
+  $('#btn-copy-answer')?.addEventListener('click', copyAnswer);
+  $('#btn-options')?.addEventListener('click', () => openOptionsDialog(false));
+  $('#btn-open-options')?.addEventListener('click', () => openOptionsDialog(true));
+  $('#btn-close-options')?.addEventListener('click', closeOptionsDialog);
+  optionsDialog?.addEventListener('click', (e) => {
+    if (e.target === optionsDialog) closeOptionsDialog();
   });
-  $('#btn-accept-offer').addEventListener('click', async () => {
-    const text = ($('#offer-input').value || '').trim();
-    if (!text) { setPairStatus('Pega una oferta primero.', true); return; }
+  $('#btn-regen-answer')?.addEventListener('click', async () => {
+    if (!state.offerText) { setDialogMsg('No hay oferta para regenerar. Pegá la oferta del host.', true); return; }
+    await acceptOfferText(state.offerText);
+  });
+  $('#btn-accept-offer')?.addEventListener('click', async () => {
+    const text = (offerInput?.value || '').trim();
+    if (!text) { setDialogMsg('Pegá una oferta primero.', true); return; }
     await acceptOfferText(text);
   });
   bindIcePanel();
@@ -85,15 +99,47 @@ async function init() {
   if (offer) {
     await acceptOfferText(offer);
   } else {
-    setPairStatus('Abre el enlace que te dio el host (incluye la oferta). O pega la oferta manualmente.');
+    setPairStatus('Abrí el enlace que te dio el host (incluye la oferta). O pegá la oferta manualmente.');
   }
 
   // periodic ping
   setInterval(() => { if (state.connected && state.peer) state.peer.ping(); }, 1500);
 }
 
+function openOptionsDialog(focusOffer = false) {
+  if (!optionsDialog) return;
+  if (!optionsDialog.open) {
+    if (typeof optionsDialog.showModal === 'function') optionsDialog.showModal();
+    else optionsDialog.setAttribute('open', '');
+  }
+  if (focusOffer && offerDetails) {
+    offerDetails.open = true;
+    requestAnimationFrame(() => offerInput?.focus());
+  }
+}
+
+function closeOptionsDialog() {
+  if (!optionsDialog?.open) return;
+  if (typeof optionsDialog.close === 'function') optionsDialog.close();
+  else optionsDialog.removeAttribute('open');
+}
+
+function showPairScreen() {
+  if (pairPanel) pairPanel.hidden = false;
+  if (playArea) playArea.hidden = true;
+  appEl?.classList.remove('playing');
+}
+
+function showPlayScreen() {
+  if (pairPanel) pairPanel.hidden = true;
+  if (playArea) playArea.hidden = false;
+  appEl?.classList.add('playing');
+  if (state.lastState) requestAnimationFrame(() => draw(state.lastState));
+}
+
 async function acceptOfferText(offerText) {
   try {
+    setDialogMsg('');
     setPairStatus('Procesando oferta...');
     state.offerText = offerText;
     state.ice = loadIceConfig();
@@ -105,17 +151,23 @@ async function acceptOfferText(offerText) {
       needsTurn = !!(offer?.ice?.turn && state.ice.mode !== 'turn');
     } catch {}
     const answerPayload = await state.peer.acceptOffer(offerText);
-    showAnswer(answerPayload);
+    await showAnswer(answerPayload);
+    closeOptionsDialog();
     if (needsTurn) {
-      setPairStatus('La oferta pide TURN y no hay credenciales configuradas en este mando. Abre "Conexion (ICE)", configura TURN y pulsa "Regenerar respuesta".', true);
+      setPairStatus('La oferta pide TURN y no hay credenciales configuradas en este mando. Abrí Opciones > Conexión (ICE), configurá TURN y pulsá "Regenerar respuesta".', true);
     } else {
-      setPairStatus('Respuesta lista. Devuelvela al host (QR o texto). Luego espera la conexion.');
+      setPairStatus('Respuesta lista. Mostrala en el host (QR o copiar). Luego esperá la conexión.');
     }
     setStatus('Respuesta generada. Esperando que el host la aplique...', false);
+    showPairScreen();
+    return true;
   } catch (err) {
     console.error(err);
-    setPairStatus('Error: ' + (err?.message || err), true);
+    const msg = 'Error: ' + (err?.message || err);
+    setPairStatus(msg, true);
+    setDialogMsg(msg, true);
     setStatus('No se pudo procesar la oferta.', true);
+    return false;
   }
 }
 
@@ -123,7 +175,9 @@ async function showAnswer(answerPayload) {
   const wrap = $('#answer-wrap');
   const ta = $('#answer-text');
   const qr = $('#answer-qr');
-  if (wrap) wrap.style.display = 'block';
+  const empty = $('#pair-empty-actions');
+  if (wrap) wrap.hidden = false;
+  if (empty) empty.hidden = true;
   if (ta) ta.value = answerPayload;
   if (qr) {
     try {
@@ -141,44 +195,54 @@ async function copyAnswer() {
     await navigator.clipboard.writeText(text);
     setPairStatus('Respuesta copiada. Pegala en el host.');
   } catch {
-    setPairStatus('No se pudo copiar automaticamente. Copiala manualmente.', true);
+    setPairStatus('No se pudo copiar automáticamente. Mostrá el QR en la pantalla del host.', true);
   }
 }
 
 function onPeerState(s) {
-  state.route = s.route || state.route;
+  if (s.route) state.route = s.route;
+  const routeName = ({ local: 'local', stun: 'STUN', relay: 'relevo', unknown: '?' }[state.route] || state.route);
   const routeEl = $('#route-label');
-  if (routeEl && state.route) routeEl.textContent = 'Ruta: ' + ({ local: 'local', stun: 'STUN', relay: 'relevo', unknown: '?' }[state.route] || state.route);
+  if (routeEl && state.route) routeEl.textContent = 'Ruta: ' + routeName;
   if (s.state === 'connected') {
     state.connected = true;
-    $('#overlay').classList.add('hidden');
+    $('#overlay')?.classList.add('hidden');
     $('#conn-dot').className = 'dot on';
     setStatus('Conectado al host.', false);
-    setPairStatus('Conectado.' + (state.route ? ` Ruta: ${({ local: 'local', stun: 'STUN', relay: 'relevo', unknown: '?' }[state.route] || state.route)}` : ''));
+    setPairStatus('Conectado.' + (state.route ? ` Ruta: ${routeName}` : ''));
+    showPlayScreen();
   } else if (s.state === 'connecting') {
-    setStatus('Conectando...', false);
+    state.connected = false;
     $('#conn-dot').className = 'dot warn';
+    setStatus('Conectando...', false);
+    setPairStatus('Esperando que el host aplique la respuesta...');
+    showPairScreen();
   } else if (s.state === 'failed') {
     state.connected = false;
-    $('#overlay').classList.remove('hidden');
+    $('#overlay')?.classList.remove('hidden');
     $('#conn-dot').className = 'dot off';
     const mode = state.ice?.mode || 'lan';
     const tip = mode === 'lan'
-      ? 'No se establecio la conexion o vencio el tiempo limite. Proba STUN o TURN en "Conexion (ICE)" y regenera la respuesta.'
+      ? 'No se estableció la conexión. Abrí Opciones > Conexión (ICE), probá STUN o TURN y regenerá la respuesta.'
       : mode === 'stun'
-        ? 'La conexion con STUN fallo. Proba TURN en "Conexion (ICE)" y regenera la respuesta.'
-        : 'La conexion con TURN fallo. Revisa URL y credenciales en "Conexion (ICE)" y regenera la respuesta.';
+        ? 'La conexión con STUN falló. Abrí Opciones > Conexión (ICE), probá TURN y regenerá la respuesta.'
+        : 'La conexión con TURN falló. Revisá URL y credenciales en Opciones > Conexión (ICE) y regenerá la respuesta.';
     setStatus(tip, true);
-    setPairStatus('Sin conexion. Ajusta ICE y regenera la respuesta.', true);
+    setPairStatus(tip, true);
+    showPairScreen();
   } else if (s.state === 'disconnected' || s.state === 'closed') {
     state.connected = false;
-    $('#overlay').classList.remove('hidden');
+    $('#overlay')?.classList.remove('hidden');
     $('#conn-dot').className = 'dot off';
-    setStatus('Conexion perdida. Genera una nueva respuesta si el host regenero la oferta.', true);
+    const msg = 'Conexión perdida. Abrí Opciones para pegar una oferta nueva o regenerar la respuesta.';
+    setStatus(msg, true);
+    setPairStatus(msg, true);
+    showPairScreen();
   }
   if (Number.isFinite(s.rtt)) {
     state.lastRtt = s.rtt;
-    $('#rtt').textContent = s.rtt + ' ms';
+    const rttEl = $('#rtt');
+    if (rttEl) rttEl.textContent = s.rtt + ' ms';
   }
 }
 
@@ -211,9 +275,15 @@ function setPairStatus(msg, isError = false) {
   const el = $('#pair-status');
   if (!el) return;
   el.textContent = msg;
-  el.style.color = isErr(isError) ? '#ff9f9f' : '#9fb0cc';
+  el.style.color = isError ? '#ff9f9f' : '#9fb0cc';
 }
-function isErr(v){ return !!v; }
+
+function setDialogMsg(msg, isError = false) {
+  const el = $('#dialog-msg');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.style.color = isError ? '#ff9f9f' : '#9fb0cc';
+}
 
 /* ---------------- ICE config ---------------- */
 
@@ -223,6 +293,7 @@ function bindIcePanel() {
   const turnUrl = $('#ice-turn-url');
   const turnUser = $('#ice-turn-user');
   const turnPass = $('#ice-turn-pass');
+  const turnFields = $('#ice-turn-fields');
   if (!mode) return;
 
   const cfg = loadIceConfig();
@@ -231,6 +302,13 @@ function bindIcePanel() {
   turnUrl.value = cfg.turnUrl;
   turnUser.value = cfg.turnUser;
   turnPass.value = cfg.turnPass;
+
+  const refresh = () => {
+    if (turnFields) turnFields.hidden = mode.value !== 'turn';
+    stun.disabled = mode.value === 'lan';
+  };
+  refresh();
+  mode.addEventListener('change', refresh);
 
   $('#btn-save-ice')?.addEventListener('click', () => {
     const next = {
@@ -244,7 +322,7 @@ function bindIcePanel() {
     if (err) { iceStatus(err, true); return; }
     state.ice = saveIceConfig(next);
     state.peer.iceServers = buildIceServers(state.ice);
-    iceStatus('Guardado. Regenera la respuesta para aplicar el cambio.', false);
+    iceStatus('Guardado. Pulsá "Regenerar respuesta" para aplicar el cambio.', false);
   });
 
   function iceStatus(msg, isError) {

@@ -9,7 +9,7 @@ Los mandos solo envían entradas y pintan lo que reciben. Cero simulación en el
 - **WebRTC `RTCDataChannel`** para entradas y estado; la señalización es **manual** (QR, enlace o
   texto pegado), sin *trickle ICE* y sin intermediarios.
 - **Conexión por defecto LAN** (`iceServers: []`, sin STUN). STUN y TURN son opcionales y se
-  configuran desde el panel **Conexión (ICE)** de host y mando.
+  configuran en **Opciones → Conexión (ICE)** del host y del mando.
 - **Sin secretos en el repo**: las credenciales TURN viven solo en `localStorage` de cada
   navegador, nunca en el repositorio ni en la URL. La oferta solo lleva información pública.
 - Juegos originales con canvas y WebAudio propios: **Pong**, **Bomber Arena** y **Duelo de Tanques**
@@ -34,21 +34,28 @@ Abrí `http://localhost:8080/` en la TV/PC (botón **Abrir pantalla** → `host.
 
 ## Cómo se juega
 
-1. **Pantalla (host)**: elegí el juego, los jugadores locales de teclado (1-4) y pulsá
-   **Iniciar / Reiniciar**. Para pruebas locales hay teclado: P1 flechas/WASD + Espacio (A) +
-   Shift (B) + Enter (Start); P2 IJKL + U (A) + O (B) + P (Start).
-2. **Sumar mandos**: en *Conectar mandos* pulsá **Agregar mando** (o **Generar oferta** en un
-   slot). El host muestra un QR, un enlace `controller.html#o=...` y el texto de la oferta.
-3. **En el celular**: abrí el enlace o escaneá el QR. El mando procesa la oferta y devuelve su
-   **respuesta** (QR + texto). También se puede pegar la oferta a mano en la portada o en el mando.
-4. **Volver al host**: pegá o escaneá la respuesta del mando y pulsá **Aplicar respuesta**.
-   Cuando figure **conectado**, el mando ya controla su slot (`P1`-`P4`).
+1. **Pantalla (host)**: elegí el juego y pulsá **Iniciar / Reiniciar**. Por defecto no hay
+   jugadores locales: Pong necesita 2 mandos y Bomber Arena / Duelo de Tanques de 2 a 4.
+   El teclado en la PC es opcional y se activa en **Opciones → Teclado en esta PC** (0, 1 o 2
+   jugadores locales). Teclas: P1 flechas/WASD + Espacio (A) + Shift (B) + Enter (Start);
+   P2 IJKL + U (A) + O (B) + P (Start).
+2. **Sumar un mando**: pulsá **Conectar mando**. Se abre un único asistente para el siguiente
+   slot libre (`P1`, `P2`, ...) con QR, enlace `controller.html#o=...` y texto de la oferta.
+   El asistente reemplaza al anterior: se conecta un mando por vez.
+3. **En el celular**: abrí el enlace o escaneá el QR. El mando pasa a la pantalla **Conectar con
+   la pantalla**, que muestra su **respuesta** en QR y el botón **Copiar respuesta**. La oferta
+   manual, **Regenerar respuesta** y la configuración ICE están en **Opciones**.
+4. **Volver al host**: pegá la respuesta o escaneá su QR y pulsá **Conectar**. Cuando conecta,
+   el asistente se cierra solo y la ficha del slot muestra el nombre, RTT y ruta.
 5. Repetí el paso 2 para el siguiente mando libre. Si la conexión falla o vence el tiempo límite
-   (12 s), el panel sugiere el modo siguiente (STUN → TURN) y podés regenerar oferta/respuesta.
+   (12 s), abrí **Opciones → Conexión (ICE)**, probá el modo siguiente (STUN → TURN) y regenerá
+   la oferta o la respuesta. Si el host regenera la oferta, en el mando usá **Opciones → Pegar
+   oferta manualmente**.
 
-Controles del mando: D-pad o joystick táctil, botones A/B/Start y teclado en PC para depurar.
-En el mando, **Regenerar respuesta** reutiliza la última oferta (útil tras cambiar ICE);
-si el host regenera la oferta, pegá la nueva oferta o abrí su nuevo enlace.
+Al conectar, el mando oculta la pantalla de conexión y muestra el HUD (jugador, slot, RTT),
+el canvas del juego, los controles (D-pad o joystick, A/B/Start) y la ruta. Ambas pantallas
+del host y del mando están pensadas para entrar sin scroll en una sola vista (host 1280×960,
+mando 390×844).
 
 ## Conexión (ICE): LAN, STUN y TURN
 
@@ -58,15 +65,15 @@ si el host regenera la oferta, pegá la nueva oferta o abrí su nuevo enlace.
 - **TURN**: STUN + servidor de relevo (`turn:` / `turns:`) con usuario y contraseña. Hace falta
   en NAT simétrico o redes muy restrictivas (móvil, corporativa, UDP bloqueado).
 
-Configuralo en **Conexión (ICE)** en host y en mando. La configuración se guarda por navegador
-en `localStorage` (`airgame_ice_config_v1`). La oferta viaja con metadatos públicos
+Configuralo en **Opciones → Conexión (ICE)** en host y en mando. La configuración se guarda por
+navegador en `localStorage` (`airgame_ice_config_v1`). La oferta viaja con metadatos públicos
 (`ice: { mode, stun[], turn }`); **las credenciales TURN nunca viajan en la oferta/enlace/QR**.
 Si una oferta pide TURN y el mando no tiene TURN configurado, el mando avisa y pide configurarlo
 y regenerar la respuesta.
 
 - Detección de ruta real con `pc.getStats()`: `local`, `stun` o `relevo` (relay). El host la
-  refresca cada 3 s y la muestra en *Jugadores* y en el estado de cada slot; el mando también
-  muestra su ruta.
+  refresca cada 3 s y la muestra en las fichas de *Jugadores*; el mando también muestra su ruta
+  en el pie de la pantalla de juego.
 - Tiempo límite de establecimiento: 12 s; al agotarse pasa a `failed` con aviso guiado y
   sugerencia del modo siguiente según el ICE actual.
 
@@ -111,8 +118,8 @@ public/                        todo lo desplegable (estático, rutas relativas)
     core.js                    loop fijo 60 Hz + renderer 2D + sanitize
     input.js                   entradas (tacto, joystick, teclado, gamepad); heartbeat 80 ms
     registry.js                catálogo de juegos
-    host.js                    host: slots, emparejamiento, ICE, snapshots, teclado local
-    controller.js              mando: oferta/respuesta, UI, proyección de snapshots
+    host.js                    host: fichas de slots, asistente de conexión único, ICE, snapshots, teclado local
+    controller.js              mando: conexión/juego, oferta/respuesta, opciones, proyección de snapshots
     landing.js                 portada: pegar enlace/oferta y entrar como mando
     games/                     pong.js, bomberman.js, tanks.js
     net/
@@ -143,12 +150,17 @@ npm run test:e2e     # Playwright headless; levanta tools/serve.mjs en :8099 si 
 
 `test:e2e` usa `BASE=http://localhost:8080` si se define (servidor ya corriendo) y `E2E_PORT` para
 elegir puerto propio. Cubre: portada sin código de sala ni contadores falsos; host en LAN por
-defecto; **Agregar mando** → oferta QR/enlace con `#o=`; mando con nombre (sin etiqueta Sala) →
-respuesta; aplicar respuesta → conexión y ruta local; snapshot dibujado; input táctil sostenido
-y liberado llegan al host; inicio de partida; guardar ICE en el mando y **Regenerar respuesta**;
-host regenera oferta, mando pega la nueva y reconecta sin quedar mudo; siguiente slot (P4);
-metadata TURN pública sin credenciales; aviso de TURN faltante en el mando; portada rechaza
-enlaces sin oferta y entra como mando con nombre; sin errores JS.
+defecto y sin jugadores locales (0); opciones plegadas y sin panel `#players`; **Conectar mando**
+abre un único asistente (P1 → oferta QR/enlace con `#o=`); mando con nombre (sin etiqueta Sala)
+en pantalla de conexión → respuesta; aplicar respuesta → conexión, ruta local y pantalla de
+juego; checks de que host (1280×960) y mando (390×844) entran sin scroll; snapshot dibujado;
+input táctil sostenido y liberado llegan al host; Pong no inicia con un solo jugador; segundo
+mando toma P2 y la partida inicia; **Opciones** abre el diálogo con oferta manual, regenerar e
+ICE; guardar ICE en el mando y regenerar respuesta cierra el diálogo y vuelve a conexión; host
+regenera oferta, mando pega la nueva en Opciones y reconecta sin quedar mudo; P3 en modo TURN con
+metadata pública sin credenciales; aviso de TURN faltante; restauración a LAN; portada rechaza
+enlaces sin oferta y entra como mando; teclado local opcional (0/1/2) permite jugar sin
+celulares; sin errores JS.
 
 ## Despliegue en GitHub Pages
 

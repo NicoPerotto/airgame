@@ -38,7 +38,20 @@ Estado de cada punto del análisis. Leyenda: `[ ]` pendiente, `[~]` en curso, `[
 - [x] 20. Corregir `ensureLocalPlayers` (no marcar como conectado a un mando remoto)
 - [x] 21. Typo "SIRIERE" en Pong
 
+## Simplificación de UX
+
+- [x] 22. Ventanas de conexión simples para novatos, sin scroll en host ni mando, con mínima interacción
+
 ## Bitácora
+
+### 2026-12-21 — Ventanas de conexión simplificadas (host y mando sin scroll)
+
+- `public/host.html` + `public/css/host.css`: layout de una sola vista (`100dvh`, sin scroll, grid `1fr 360px`). Header con juego, **Iniciar / Reiniciar** y **Pausa**; panel **Jugadores** con chips P1-P4 (`#slots-grid`, se quitó `#players`); un único **Conectar mando** (`#btn-add-controller`) y un solo asistente activo (`state.pairSlot`) con QR, enlace, regenerar/cancelar, respuesta y escaneo. **Teclado en esta PC** (0/1/2, default 0) y **Conexión (ICE)** viven plegados en `<details id="options">`, que se superpone a la columna derecha al abrirse. Corregido desborde horizontal del enlace largo (`min-width:0` en side/paneles/flex).
+- `public/js/host.js`: estado `pairSlot/pairOffer/pairLink`; `renderPairing` de un solo slot con IDs genéricos `#pair-*`; `finishPairing()` cierra el asistente al conectar; `cancelPairing()` libera el slot; `handleGenerateOffer(slot)`, `handleApplyAnswer`, `handleScanAnswer`, `copyPairLink`; `renderSlots` muestra nombre/RTT/ruta o `vinculando...`; `startGame` ya no autocrea jugadores locales (exige mínimo real o teclado activado en Opciones); `ensureLocalPlayers` limita teclado a P1/P2 y muestra ayuda; `bindIcePanel` usa `hidden` para campos TURN y mensajes acordes.
+- `public/controller.html` + `public/css/controller.css` + `public/js/controller.js`: dos pantallas excluyentes: `#pair-panel` (título, estado, QR de respuesta con `#answer-wrap`/`#answer-qr`, **Copiar respuesta**) y `#play-area` (HUD compacto, canvas, D-pad/joystick, A/B/S, pie con ruta), con `[hidden]` y `overflow:hidden`. Botón **Opciones** y `#btn-open-options` abren `<dialog id="options-dialog">` con **Pegar oferta manualmente** (`#offer-details`), **Regenerar respuesta** y **Conexión (ICE)** (`#ice-details`, campos TURN plegados); el diálogo se cierra al aceptar oferta/regenerar y los errores se muestran en `#dialog-msg`. `onPeerState` alterna conexión/juego y vuelve a conexión ante fallo/pérdida; tamaños de controles adaptados con `clamp`/`dvh` para 390×844 y apaisado.
+- `test/e2e.mjs`: reescrito al flujo nuevo (44 checks): default 0 locales, opciones plegadas, sin `#players`, asistente único P1→P2, checks de `scrollHeight`/encaje en host 1280×960 y mando 390×844 (conexión y juego), Pong bloqueado con 1 jugador, diálogo de opciones con ICE/regenerar/pegar oferta, reconexión P1, TURN en P3 con aviso, restauración LAN, portada y teclado local opcional 0/1/2.
+- Docs actualizadas: `README.md`, `docs/GUIA-TURN.md` y tarjeta "Cómo funciona" de `public/index.html`.
+- Verificación: `npm test` → **17/17**; `npm run test:e2e` → **44/44**, sin errores JS. Capturas revisadas de host (asistente P1), mando en conexión, juego y diálogo de opciones.
 
 ### 2026-12-18 — Renombre a airgame
 

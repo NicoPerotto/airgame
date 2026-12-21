@@ -52,42 +52,13 @@ try {
   const hostCtx = await browser.newContext({ viewport: { width: 1280, height: 960 } });
   const ctlCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 
-  const decode = async (text) => {
-    const payload = await decodePayload(text);
-    return payload;
-  };
+  const decode = async (text) => decodePayload(text);
   const namedLink = (link, name) => {
     const u = new URL(link);
     u.searchParams.set('name', name);
     return u.toString();
   };
-  const getLink = (page, slot) => page.evaluate((s) => document.querySelector(`#pair-link-${s}`)?.href || '', slot);
-  const waitOffer = (page, slot, prev = '') => page.waitForFunction(
-    ({ s, p }) => {
-      const v = document.querySelector(`#pair-offer-text-${s}`)?.value || '';
-      return v.length > 50 && v !== p;
-    },
-    { s: slot, p: prev },
-    { timeout: 15000 },
-  );
-  const applyAnswer = async (slot, answer) => {
-    await host.fill(`#pair-answer-${slot}`, answer);
-    await host.click(`[data-pair-apply="${slot}"]`);
-    await host.waitForFunction(
-      (s) => /conectado/i.test(document.querySelector(`#pair-status-${s}`)?.textContent || ''),
-      slot,
-      { timeout: 15000 },
-    );
-  };
-  const holdAction = async (page, action) => {
-    const btn = page.locator(`[data-action="${action}"]`);
-    await btn.scrollIntoViewIfNeeded();
-    const box = await btn.boundingBox();
-    if (!box) throw new Error('No se encontro el boton ' + action);
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-  };
-  const releaseAction = async (page) => { await page.mouse.up(); };
+  const getLink = (page) => page.evaluate(() => document.querySelector('#pair-link')?.href || '');
 
   /* ---------------- 1) Portada ---------------- */
   const landing = watch(await hostCtx.newPage(), 'landing');
@@ -105,62 +76,176 @@ try {
   ok('Portada sin contadores falsos (.live)', landingInfo.live === 0);
   ok('Portada con CTA a host y panel de oferta', landingInfo.ctaHref === 'host.html' && landingInfo.joinExists, landingInfo.h1);
 
-  /* ---------------- 2) Host: carga y panel ICE ---------------- */
+  /* ---------------- 2) Host: carga, defaults y opciones plegadas ---------------- */
   const host = watch(await hostCtx.newPage(), 'host');
   await host.goto(`${BASE}/host.html?debug=1`, { waitUntil: 'domcontentloaded' });
   await host.waitForSelector('#btn-add-controller', { timeout: 10000 });
-  const hostInit = await host.evaluate(() => ({
-    iceMode: document.querySelector('#ice-mode')?.value,
-    stunDisabled: document.querySelector('#ice-stun')?.disabled,
-    status: document.querySelector('#status')?.textContent,
-  }));
-  ok('Host carga con ICE por defecto en LAN (sin STUN)', hostInit.iceMode === 'lan' && hostInit.stunDisabled === true, hostInit.status);
 
-  /* ---------------- 3) Oferta manual P3 ---------------- */
+  const waitOffer = (prev = '') => host.waitForFunction(
+    (p) => {
+      const v = document.querySelector('#pair-offer-text')?.value || '';
+      const qr = document.querySelector('#pair-qr');
+      return v.length > 50 && v !== p && !!qr && qr.width === qr.height && qr.width > 50;
+    },
+    prev,
+    { timeout: 15000 },
+  );
+  const waitPairingClosed = () => host.waitForFunction(() => {
+    const card = document.querySelector('#pair-card');
+    const add = document.querySelector('#btn-add-controller');
+    return !card && !!add && add.style.display !== 'none';
+  }, null, { timeout: 5000 });
+  const applyAnswer = async (slot, answer) => {
+    await host.fill('#pair-answer', answer);
+    await host.click('#btn-apply-answer');
+    await host.waitForFunction(
+      (s) => window.__airgameHost?.players.get(s)?.connected === true,
+      slot,
+      { timeout: 15000 },
+    );
+  };
+  const setHostOptionsOpen = async (open) => {
+    const isOpen = await host.evaluate(() => document.querySelector('#options')?.open === true);
+    if (isOpen !== open) await host.click('#options > summary');
+    await host.waitForFunction((v) => document.querySelector('#options')?.open === v, open, { timeout: 3000 });
+  };
+  const holdAction = async (page, action) => {
+    const btn = page.locator(`[data-action="${action}"]`);
+    const box = await btn.boundingBox();
+    if (!box) throw new Error('No se encontro el boton ' + action);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+  };
+  const releaseAction = async (page) => { await page.mouse.up(); };
+
+  const hostInit = await host.evaluate(() => {
+    const app = document.querySelector('.host-app');
+    return {
+      iceMode: document.querySelector('#ice-mode')?.value,
+      stunDisabled: document.querySelector('#ice-stun')?.disabled,
+      localPlayers: document.querySelector('#local-players')?.value,
+      players: window.__airgameHost?.players?.size,
+      slots: document.querySelectorAll('#slots-grid .slot').length,
+      oldPlayersPanel: !!document.querySelector('#players'),
+      optionsOpen: document.querySelector('#options')?.open,
+      scrollOk: document.documentElement.scrollHeight <= innerHeight + 1 && document.body.scrollHeight <= innerHeight + 1,
+      appFit: !!app && app.scrollHeight <= app.clientHeight + 1 && app.getBoundingClientRect().bottom <= innerHeight + 1,
+    };
+  });
+  ok('Host carga con ICE por defecto en LAN (sin STUN)', hostInit.iceMode === 'lan' && hostInit.stunDisabled === true);
+  ok('Host por defecto sin jugadores locales (0)', hostInit.localPlayers === '0' && hostInit.players === 0 && hostInit.slots === 4, `local=${hostInit.localPlayers}`);
+  ok('Host simplificado: sin panel #players y opciones plegadas', !hostInit.oldPlayersPanel && hostInit.optionsOpen === false);
+  ok('Host entra sin scroll en 1280x960', hostInit.scrollOk && hostInit.appFit);
+
+  /* ---------------- 3) Asistente unico: oferta P1 ---------------- */
   await host.click('#btn-add-controller');
-  await waitOffer(host, 'P3');
-  const offer1 = await host.locator('#pair-offer-text-P3').inputValue();
-  const link1 = await getLink(host, 'P3');
+  await waitOffer();
+  const offer1 = await host.locator('#pair-offer-text').inputValue();
+  const link1 = await getLink(host);
   const offer1Data = await decode(offer1);
-  const qrReady = await host.evaluate(() => (document.querySelector('#pair-qr-P3')?.width || 0) > 0);
-  ok('Agregar mando genera oferta para el siguiente slot libre (P3)', offer1Data.kind === 'offer' && offer1Data.type === 'offer' && offer1Data.sdp.includes('v=0'), `offer=${offer1.length} chars`);
-  ok('Oferta incluye enlace con #o= y QR dibujado', link1.includes('#o=') && qrReady);
+  const pairInfo = await host.evaluate(() => {
+    const card = document.querySelector('#pair-card');
+    const qr = document.querySelector('#pair-qr');
+    const slot = document.querySelector('#slots-grid .slot.pairing');
+    const app = document.querySelector('.host-app');
+    const r = card?.getBoundingClientRect();
+    return {
+      cards: document.querySelectorAll('.pair-card').length,
+      qrReady: (qr?.width || 0) > 0,
+      pairingSlot: window.__airgameHost?.pairSlot,
+      slotMarked: !!slot && /P1/.test(slot.textContent || ''),
+      fits: !!r && r.bottom <= innerHeight && r.right <= innerWidth,
+      scrollOk: document.documentElement.scrollHeight <= innerHeight + 1 && (app?.scrollHeight || 0) <= (app?.clientHeight || 0) + 1,
+    };
+  });
+  ok('Conectar mando abre un unico asistente para P1', pairInfo.cards === 1 && pairInfo.pairingSlot === 'P1' && pairInfo.slotMarked, JSON.stringify({ slot: pairInfo.pairingSlot, cards: pairInfo.cards }));
+  ok('Agregar mando genera oferta valida', offer1Data.kind === 'offer' && offer1Data.type === 'offer' && offer1Data.sdp.includes('v=0'), `offer=${offer1.length} chars`);
+  ok('Oferta incluye enlace con #o= y QR dibujado', link1.includes('#o=') && pairInfo.qrReady);
   ok('Oferta LAN no lleva servidores STUN/TURN', offer1Data.ice?.mode === 'lan' && offer1Data.ice?.turn === false && (offer1Data.ice?.stun || []).length === 0, JSON.stringify(offer1Data.ice));
+  ok('Host con asistente abierto sigue sin scroll', pairInfo.scrollOk && pairInfo.fits);
 
-  /* ---------------- 4) Mando: respuesta manual ---------------- */
+  /* ---------------- 4) Mando P1: pantalla de conexion ---------------- */
   const ctl = watch(await ctlCtx.newPage(), 'ctl');
   await ctl.goto(namedLink(link1, 'Ana'), { waitUntil: 'domcontentloaded' });
   await ctl.waitForFunction(() => (document.querySelector('#answer-text')?.value || '').length > 50, null, { timeout: 15000 });
+  await ctl.waitForFunction(() => (document.querySelector('#answer-qr')?.width || 0) > 0, null, { timeout: 5000 }).catch(() => {});
   const answer1 = await ctl.locator('#answer-text').inputValue();
   const answer1Data = await decode(answer1);
-  const ctlInit = await ctl.evaluate(() => ({
-    name: document.querySelector('#player-name')?.textContent,
-    hasSala: /\bSala\b/.test(document.body.innerText),
-    iceMode: document.querySelector('#ice-mode')?.value,
-    qrW: document.querySelector('#answer-qr')?.width || 0,
-    regen: !!document.querySelector('#btn-regen-answer'),
-  }));
-  ok('Mando muestra nombre del jugador y quita etiqueta Sala', ctlInit.name === 'Ana' && ctlInit.hasSala === false, ctlInit.name);
-  ok('Mando genera respuesta con su nombre y QR', answer1Data.kind === 'answer' && answer1Data.name === 'Ana' && ctlInit.qrW > 0 && ctlInit.regen, `answer=${answer1.length} chars`);
-  ok('Mando con ICE en LAN por defecto', ctlInit.iceMode === 'lan');
-
-  /* ---------------- 5) Host aplica respuesta y conecta ---------------- */
-  await applyAnswer('P3', answer1);
-  await ctl.waitForFunction(() => document.querySelector('#my-slot')?.textContent === 'P3', null, { timeout: 10000 });
-  await host.waitForFunction(() => /Ana/.test(document.querySelector('#players')?.innerText || '') && /P3/.test(document.querySelector('#players')?.innerText || ''), null, { timeout: 5000 });
-  const hostConn = await host.evaluate(() => {
-    const p = window.__airgameHost.players.get('P3');
-    return { name: p?.name, connected: p?.connected, source: p?.source, slot: document.querySelector('#pair-status-P3')?.textContent };
+  const ctlInit = await ctl.evaluate(() => {
+    const pair = document.querySelector('#pair-panel');
+    const play = document.querySelector('#play-area');
+    const app = document.querySelector('#app');
+    const wrap = document.querySelector('#answer-wrap');
+    const ta = document.querySelector('#answer-text');
+    const pr = pair?.getBoundingClientRect();
+    return {
+      name: document.querySelector('#player-name')?.textContent,
+      hasSala: /\bSala\b/.test(document.body.innerText),
+      iceMode: document.querySelector('#ice-mode')?.value,
+      qrW: document.querySelector('#answer-qr')?.width || 0,
+      regen: !!document.querySelector('#btn-regen-answer'),
+      pairVisible: !!pair && !pair.hidden,
+      playHidden: !!play && play.hidden,
+      answerHiddenAttr: ta?.hidden,
+      wrapVisible: !!wrap && !wrap.hidden,
+      dialogClosed: document.querySelector('#options-dialog')?.open === false,
+      scrollOk: document.documentElement.scrollHeight <= innerHeight + 1 && document.body.scrollHeight <= innerHeight + 1,
+      appFit: !!app && app.scrollHeight <= app.clientHeight + 1,
+      panelFits: !!pr && pr.bottom <= innerHeight && pr.right <= innerWidth,
+    };
   });
-  ok('Host conecta P3, muestra nombre y ruta local', hostConn.connected && hostConn.source === 'remote' && hostConn.name === 'Ana' && /conectado/i.test(hostConn.slot || '') && /local/i.test(hostConn.slot || ''), JSON.stringify(hostConn));
-  const ctlConn = await ctl.evaluate(() => ({
-    slot: document.querySelector('#my-slot')?.textContent,
-    status: document.querySelector('#status')?.textContent,
-    route: document.querySelector('#route-label')?.textContent,
-    routeColor: document.querySelector('#conn-dot')?.className,
-  }));
-  ok('Mando muestra slot P3 y estado conectado', ctlConn.slot === 'P3' && /Conectado/i.test(ctlConn.status || '') && ctlConn.route.includes('local'), JSON.stringify(ctlConn));
+  ok('Mando muestra nombre del jugador y quita etiqueta Sala', ctlInit.name === 'Ana' && ctlInit.hasSala === false, ctlInit.name);
+  ok('Mando arranca en pantalla de conexion (sin controles de juego)', ctlInit.pairVisible && ctlInit.playHidden && ctlInit.answerHiddenAttr === true);
+  ok('Mando genera respuesta con su nombre, QR y regenerar', answer1Data.kind === 'answer' && answer1Data.name === 'Ana' && ctlInit.qrW > 0 && ctlInit.regen && ctlInit.wrapVisible, `answer=${answer1.length} chars`);
+  ok('Mando con ICE en LAN por defecto', ctlInit.iceMode === 'lan');
+  ok('Mando en conexion entra sin scroll en 390x844', ctlInit.scrollOk && ctlInit.appFit && ctlInit.panelFits && ctlInit.dialogClosed);
 
+  /* ---------------- 5) Host aplica respuesta y conecta P1 ---------------- */
+  await applyAnswer('P1', answer1);
+  await ctl.waitForFunction(() => document.querySelector('#my-slot')?.textContent === 'P1', null, { timeout: 10000 });
+  await ctl.waitForFunction(() => document.querySelector('#pair-panel')?.hidden === true && document.querySelector('#play-area')?.hidden === false, null, { timeout: 10000 });
+  await waitPairingClosed();
+  await host.waitForFunction(() => window.__airgameHost.players.get('P1')?.route === 'local', null, { timeout: 8000 }).catch(() => {});
+  await ctl.waitForFunction(() => /local/.test(document.querySelector('#route-label')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
+
+  const hostConn = await host.evaluate(() => {
+    const p = window.__airgameHost.players.get('P1');
+    const slot = [...document.querySelectorAll('#slots-grid .slot.ok')].find((el) => /P1/.test(el.textContent || ''));
+    return {
+      name: p?.name,
+      connected: p?.connected,
+      source: p?.source,
+      route: p?.route,
+      slotText: slot?.innerText || '',
+      status: document.querySelector('#status')?.textContent || '',
+    };
+  });
+  ok('Host conecta P1, muestra nombre y ruta local', hostConn.connected && hostConn.source === 'remote' && hostConn.name === 'Ana' && hostConn.route === 'local' && /Ana/.test(hostConn.slotText) && /local/i.test(hostConn.slotText) && /P1 conectado/i.test(hostConn.status || ''), JSON.stringify(hostConn));
+
+  const ctlConn = await ctl.evaluate(() => {
+    const app = document.querySelector('#app');
+    const play = document.querySelector('#play-area');
+    const foot = document.querySelector('.foot')?.getBoundingClientRect();
+    const controls = document.querySelector('.controls')?.getBoundingClientRect();
+    const stage = document.querySelector('.stage')?.getBoundingClientRect();
+    return {
+      slot: document.querySelector('#my-slot')?.textContent,
+      status: document.querySelector('#status')?.textContent,
+      route: document.querySelector('#route-label')?.textContent,
+      dot: document.querySelector('#conn-dot')?.className,
+      playVisible: !!play && !play.hidden,
+      pairHidden: document.querySelector('#pair-panel')?.hidden === true,
+      scrollOk: document.documentElement.scrollHeight <= innerHeight + 1 && document.body.scrollHeight <= innerHeight + 1,
+      appFit: !!app && app.scrollHeight <= app.clientHeight + 1,
+      footBottom: foot?.bottom || 0,
+      controlsH: controls?.height || 0,
+      stageH: stage?.height || 0,
+    };
+  });
+  ok('Mando muestra slot P1, ruta local y pantalla de juego', ctlConn.slot === 'P1' && /Conectado/i.test(ctlConn.status || '') && ctlConn.dot === 'dot on' && ctlConn.route.includes('local') && ctlConn.playVisible && ctlConn.pairHidden, JSON.stringify({ slot: ctlConn.slot, route: ctlConn.route }));
+  ok('Mando en juego entra sin scroll en 390x844', ctlConn.scrollOk && ctlConn.appFit && ctlConn.footBottom <= 844 + 1 && ctlConn.controlsH > 0 && ctlConn.stageH >= 110, `stage=${Math.round(ctlConn.stageH)} controls=${Math.round(ctlConn.controlsH)}`);
+
+  await sleep(350);
   const canvasOk = await ctl.evaluate(() => {
     const c = document.querySelector('#game-canvas');
     if (!c || !c.width || !c.height) return { ok: false };
@@ -171,32 +256,74 @@ try {
   });
   ok('Mando recibe snapshot y dibuja el canvas', canvasOk.ok, `${canvasOk.w}x${canvasOk.h}`);
 
-  /* ---------------- 6) Input táctil llega al host ---------------- */
-  await ctl.evaluate(() => { window.scrollTo(0, document.body.scrollHeight); });
+  /* ---------------- 6) Input tactil llega al host ---------------- */
   await holdAction(ctl, 'right');
   let pressed = null;
   try {
-    await host.waitForFunction(() => window.__airgameHost.inputs.get('P3')?.right === true, null, { timeout: 3000 });
-    pressed = await host.evaluate(() => window.__airgameHost.inputs.get('P3'));
+    await host.waitForFunction(() => window.__airgameHost.inputs.get('P1')?.right === true, null, { timeout: 3000 });
+    pressed = await host.evaluate(() => window.__airgameHost.inputs.get('P1'));
   } catch {}
   ok('Boton derecho del mando llega al host (pulsado)', !!pressed?.right, JSON.stringify(pressed && { right: pressed.right, axisX: pressed.axisX, seq: pressed.seq }));
   await releaseAction(ctl);
   let released = null;
   try {
-    await host.waitForFunction(() => window.__airgameHost.inputs.get('P3')?.right === false, null, { timeout: 3000 });
-    released = await host.evaluate(() => window.__airgameHost.inputs.get('P3'));
+    await host.waitForFunction(() => window.__airgameHost.inputs.get('P1')?.right === false, null, { timeout: 3000 });
+    released = await host.evaluate(() => window.__airgameHost.inputs.get('P1'));
   } catch {}
   ok('Boton derecho se libera en el host', released && released.right === false && released.axisX === 0, JSON.stringify(released && { right: released.right, axisX: released.axisX }));
 
-  /* ---------------- 7) Iniciar juego ---------------- */
+  /* ---------------- 7) Sin segundo jugador, Pong no inicia ---------------- */
+  await host.click('#btn-start');
+  const blocked = await host.evaluate(() => ({
+    status: document.querySelector('#status')?.textContent || '',
+    cls: document.querySelector('#status')?.className || '',
+    running: window.__airgameHost.running,
+  }));
+  ok('Con 1 jugador Pong no inicia y pide otro mando o teclado', blocked.running === false && /Faltan jugadores/i.test(blocked.status) && /err/.test(blocked.cls), blocked.status);
+
+  /* ---------------- 8) Segundo mando: P2 ---------------- */
+  await host.click('#btn-add-controller');
+  await waitOffer(offer1);
+  const offerP2 = await host.locator('#pair-offer-text').inputValue();
+  const linkP2 = await getLink(host);
+  const p2Init = await host.evaluate(() => ({
+    slot: window.__airgameHost.pairSlot,
+    cards: document.querySelectorAll('.pair-card').length,
+  }));
+  ok('Siguiente mando toma P2 y reemplaza el asistente', p2Init.slot === 'P2' && p2Init.cards === 1 && (await decode(offerP2)).kind === 'offer', JSON.stringify(p2Init));
+
+  const ctl2Ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctl2 = watch(await ctl2Ctx.newPage(), 'ctl2');
+  await ctl2.goto(namedLink(linkP2, 'Beto'), { waitUntil: 'domcontentloaded' });
+  await ctl2.waitForFunction(() => (document.querySelector('#answer-text')?.value || '').length > 50, null, { timeout: 15000 });
+  const answerP2 = await ctl2.locator('#answer-text').inputValue();
+  const answerP2Data = await decode(answerP2);
+  ok('Segundo mando genera respuesta con su nombre', answerP2Data.kind === 'answer' && answerP2Data.name === 'Beto');
+  await applyAnswer('P2', answerP2);
+  await ctl2.waitForFunction(() => document.querySelector('#my-slot')?.textContent === 'P2' && document.querySelector('#play-area')?.hidden === false, null, { timeout: 10000 });
+  await waitPairingClosed();
+
+  /* ---------------- 9) Iniciar juego con 2 mandos ---------------- */
   await host.click('#btn-start');
   await host.waitForFunction(() => /Jugando/i.test(document.querySelector('#status')?.textContent || ''), null, { timeout: 5000 });
   await sleep(400);
   const tick = await host.evaluate(() => window.__airgameHost.tick);
-  ok('Host inicia la partida y simula ticks', tick > 0, `tick=${tick}`);
+  ok('Host inicia la partida con 2 mandos y simula ticks', tick > 0, `tick=${tick}`);
 
-  /* ---------------- 8) Mando: guardar ICE y regenerar respuesta ---------------- */
-  await ctl.evaluate(() => { document.querySelector('#ice-mode').closest('details').open = true; window.scrollTo(0, 0); });
+  /* ---------------- 10) Mando: dialogo de opciones, ICE y regenerar ---------------- */
+  await ctl.click('#btn-options');
+  await ctl.waitForFunction(() => document.querySelector('#options-dialog')?.open === true, null, { timeout: 3000 });
+  const dlgInfo = await ctl.evaluate(() => ({
+    open: document.querySelector('#options-dialog')?.open === true,
+    hasOfferDetails: !!document.querySelector('#offer-details'),
+    hasRegen: !!document.querySelector('#btn-regen-answer'),
+    hasIce: !!document.querySelector('#ice-mode'),
+    playStillVisible: document.querySelector('#play-area')?.hidden === false,
+  }));
+  ok('Boton Opciones abre dialogo con oferta manual, regenerar e ICE', dlgInfo.open && dlgInfo.hasOfferDetails && dlgInfo.hasRegen && dlgInfo.hasIce && dlgInfo.playStillVisible);
+
+  await ctl.click('#ice-details > summary');
+  await ctl.waitForFunction(() => document.querySelector('#ice-details')?.open === true, null, { timeout: 3000 });
   await ctl.selectOption('#ice-mode', 'stun');
   await ctl.fill('#ice-stun', 'stun:stun.example.org:3478');
   await ctl.click('#btn-save-ice');
@@ -207,53 +334,68 @@ try {
   await ctl.click('#btn-regen-answer');
   await ctl.waitForFunction((prev) => {
     const v = document.querySelector('#answer-text')?.value || '';
-    return v.length > 50 && v !== prev;
-  }, answer1, { timeout: 15000 });
+    const dlg = document.querySelector('#options-dialog');
+    const pair = document.querySelector('#pair-panel');
+    return v.length > 50 && v !== prev && dlg?.open === false && pair?.hidden === false;
+  }, answer1, { timeout: 20000 });
   const answer2 = await ctl.locator('#answer-text').inputValue();
-  ok('Regenerar respuesta reutiliza la oferta original y produce una respuesta nueva', answer2 !== answer1 && (await decode(answer2)).kind === 'answer');
+  const regenInfo = await ctl.evaluate(() => ({
+    pairVisible: document.querySelector('#pair-panel')?.hidden === false,
+    playHidden: document.querySelector('#play-area')?.hidden === true,
+    dialogClosed: document.querySelector('#options-dialog')?.open === false,
+  }));
+  ok('Regenerar respuesta cierra dialogo, vuelve a conexion y produce respuesta nueva', answer2 !== answer1 && (await decode(answer2)).kind === 'answer' && regenInfo.pairVisible && regenInfo.playHidden && regenInfo.dialogClosed);
 
-  /* ---------------- 9) Host regenera oferta; mando pega la nueva y reconecta ---------------- */
-  await host.click('[data-pair-generate="P3"]');
+  await host.waitForFunction(() => {
+    const p = window.__airgameHost.players.get('P1');
+    return !!p && p.connected === false && !document.querySelector('#pair-card');
+  }, null, { timeout: 8000 });
+
+  /* ---------------- 11) Host regenera oferta; mando pega la nueva ---------------- */
+  await host.click('#btn-add-controller');
+  await waitOffer(offer1);
+  const offerP1b = await host.locator('#pair-offer-text').inputValue();
+  const slotP1b = await host.evaluate(() => window.__airgameHost.pairSlot);
+  ok('Host reabre asistente para P1 tras perder conexion', slotP1b === 'P1' && (await decode(offerP1b)).kind === 'offer', `slot=${slotP1b}`);
+
+  await host.click('#btn-regen-offer');
   await host.waitForFunction((prev) => {
-    const v = document.querySelector('#pair-offer-text-P3')?.value || '';
+    const v = document.querySelector('#pair-offer-text')?.value || '';
     return v.length > 50 && v !== prev;
-  }, offer1, { timeout: 15000 });
-  const offer2 = await host.locator('#pair-offer-text-P3').inputValue();
-  ok('Host regenera oferta para P3', offer2 !== offer1);
+  }, offerP1b, { timeout: 15000 });
+  const offerP1c = await host.locator('#pair-offer-text').inputValue();
+  ok('Host regenera la oferta del asistente activo', offerP1c !== offerP1b);
 
-  await ctl.evaluate(() => { document.querySelector('#offer-input').closest('details').open = true; });
-  await ctl.fill('#offer-input', offer2);
+  await ctl.click('#btn-options');
+  await ctl.waitForFunction(() => document.querySelector('#options-dialog')?.open === true, null, { timeout: 3000 });
+  await ctl.click('#offer-details > summary');
+  await ctl.waitForFunction(() => document.querySelector('#offer-details')?.open === true, null, { timeout: 3000 });
+  await ctl.fill('#offer-input', offerP1c);
   await ctl.click('#btn-accept-offer');
   await ctl.waitForFunction((prev) => {
     const v = document.querySelector('#answer-text')?.value || '';
-    return v.length > 50 && v !== prev;
-  }, answer2, { timeout: 15000 });
+    return v.length > 50 && v !== prev && document.querySelector('#options-dialog')?.open === false;
+  }, answer2, { timeout: 20000 });
   const answer3 = await ctl.locator('#answer-text').inputValue();
-  ok('Mando pega nueva oferta y genera nueva respuesta', answer3 !== answer2 && (await decode(answer3)).kind === 'answer');
+  ok('Mando pega nueva oferta en Opciones y genera nueva respuesta', answer3 !== answer2 && (await decode(answer3)).kind === 'answer');
 
-  await applyAnswer('P3', answer3);
-  await ctl.waitForFunction(() => /Conectado/i.test(document.querySelector('#status')?.textContent || ''), null, { timeout: 10000 });
-  ok('Reconexion con nueva respuesta se completa', true);
+  await applyAnswer('P1', answer3);
+  await ctl.waitForFunction(() => document.querySelector('#my-slot')?.textContent === 'P1' && document.querySelector('#play-area')?.hidden === false && /Conectado/i.test(document.querySelector('#status')?.textContent || ''), null, { timeout: 10000 });
+  await waitPairingClosed();
+  ok('Reconexion de P1 con nueva respuesta se completa', true);
 
-  // El mando que reconecta debe volver a mover al jugador (seq reiniciado en host al aplicar respuesta).
-  await ctl.evaluate(() => { window.scrollTo(0, document.body.scrollHeight); });
   await holdAction(ctl, 'right');
   let pressed2 = null;
   try {
-    await host.waitForFunction(() => window.__airgameHost.inputs.get('P3')?.right === true, null, { timeout: 3000 });
-    pressed2 = await host.evaluate(() => window.__airgameHost.inputs.get('P3'));
+    await host.waitForFunction(() => window.__airgameHost.inputs.get('P1')?.right === true, null, { timeout: 3000 });
+    pressed2 = await host.evaluate(() => window.__airgameHost.inputs.get('P1'));
   } catch {}
   await releaseAction(ctl);
+  try { await host.waitForFunction(() => window.__airgameHost.inputs.get('P1')?.right === false, null, { timeout: 2000 }); } catch {}
   ok('Input del mando reconectado vuelve a llegar al host', !!pressed2?.right, JSON.stringify(pressed2 && { right: pressed2.right, seq: pressed2.seq }));
 
-  /* ---------------- 10) Siguiente mando: P4 ---------------- */
-  await host.click('#btn-add-controller');
-  await waitOffer(host, 'P4');
-  const offerP4 = await host.locator('#pair-offer-text-P4').inputValue();
-  ok('Agregar mando toma el siguiente slot libre (P4)', (await decode(offerP4)).kind === 'offer');
-
-  /* ---------------- 11) ICE TURN: metadata publica sin credenciales ---------------- */
-  await host.evaluate(() => { window.scrollTo(0, 0); });
+  /* ---------------- 12) ICE TURN: metadata publica y aviso en mando ---------------- */
+  await setHostOptionsOpen(true);
   await host.selectOption('#ice-mode', 'turn');
   await sleep(100);
   await host.fill('#ice-stun', 'stun:stun.example.org:3478');
@@ -262,46 +404,49 @@ try {
   await host.fill('#ice-turn-pass', 'clave-super-secreta');
   await host.click('#btn-save-ice');
   await host.waitForFunction(() => /Guardado/i.test(document.querySelector('#ice-status')?.textContent || ''), null, { timeout: 3000 });
-  const turnOfferPrev = await host.locator('#pair-offer-text-P4').inputValue();
-  await host.click('[data-pair-generate="P4"]');
-  await host.waitForFunction(({ prev }) => {
-    const v = document.querySelector('#pair-offer-text-P4')?.value || '';
-    return v.length > 50 && v !== prev;
-  }, { prev: turnOfferPrev }, { timeout: 15000 });
-  const turnOffer = await host.locator('#pair-offer-text-P4').inputValue();
+  await setHostOptionsOpen(false);
+
+  await host.click('#btn-add-controller');
+  await waitOffer(offerP1c);
+  const turnOffer = await host.locator('#pair-offer-text').inputValue();
+  const turnSlot = await host.evaluate(() => window.__airgameHost.pairSlot);
+  const linkP3 = await getLink(host);
   const turnInfo = await decode(turnOffer);
-  ok('Oferta en modo TURN anuncia modo y STUN publico', turnInfo.ice?.mode === 'turn' && turnInfo.ice?.turn === true && turnInfo.ice?.stun?.includes('stun:stun.example.org:3478'), JSON.stringify(turnInfo.ice));
+  ok('Asistente toma P3 en modo TURN y anuncia modo y STUN publico', turnSlot === 'P3' && turnInfo.ice?.mode === 'turn' && turnInfo.ice?.turn === true && turnInfo.ice?.stun?.includes('stun:stun.example.org:3478'), JSON.stringify(turnInfo.ice));
   ok('Oferta TURN nunca incluye usuario/contrasena', !turnOffer.includes('usuario-secreto') && !turnOffer.includes('clave-super-secreta') && !turnOffer.includes('turn.example.org'));
 
-  // Un mando con ICE en LAN que recibe oferta TURN debe avisar antes de regenerar.
   const warnCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const warnCtl = watch(await warnCtx.newPage(), 'warn-ctl');
-  await warnCtl.goto(namedLink(await getLink(host, 'P4'), 'Tito'), { waitUntil: 'domcontentloaded' });
+  await warnCtl.goto(namedLink(linkP3, 'Tito'), { waitUntil: 'domcontentloaded' });
   await warnCtl.waitForFunction(() => (document.querySelector('#answer-text')?.value || '').length > 50, null, { timeout: 15000 });
+  await warnCtl.waitForFunction(() => /TURN/i.test(document.querySelector('#pair-status')?.textContent || ''), null, { timeout: 5000 });
   const warnText = await warnCtl.locator('#pair-status').innerText();
   ok('Mando sin TURN configurado avisa que la oferta pide TURN', /TURN/i.test(warnText), warnText);
   await warnCtx.close();
 
-  // Restaurar host a LAN y regenerar oferta limpia para el flujo de portada.
+  await setHostOptionsOpen(true);
   await host.selectOption('#ice-mode', 'lan');
   await host.click('#btn-save-ice');
   await host.waitForFunction(() => /Guardado/i.test(document.querySelector('#ice-status')?.textContent || ''), null, { timeout: 3000 });
-  const lanOfferPrev = await host.locator('#pair-offer-text-P4').inputValue();
-  await host.click('[data-pair-generate="P4"]');
-  await host.waitForFunction(({ prev }) => {
-    const v = document.querySelector('#pair-offer-text-P4')?.value || '';
+  await setHostOptionsOpen(false);
+  const turnOfferPrev = await host.locator('#pair-offer-text').inputValue();
+  await host.click('#btn-regen-offer');
+  await host.waitForFunction((prev) => {
+    const v = document.querySelector('#pair-offer-text')?.value || '';
     return v.length > 50 && v !== prev;
-  }, { prev: lanOfferPrev }, { timeout: 15000 });
-  const linkP4 = await getLink(host, 'P4');
-  const hostStored = await host.evaluate(() => JSON.parse(localStorage.getItem('airgame_ice_config_v1') || '{}'));
-  ok('Host restaura ICE a LAN', hostStored.mode === 'lan' && (await decode(await host.locator('#pair-offer-text-P4').inputValue())).ice?.mode === 'lan');
+  }, turnOfferPrev, { timeout: 15000 });
+  const lanOffer = await host.locator('#pair-offer-text').inputValue();
+  const hostStored = await host.evaluate(() => ({
+    cfg: JSON.parse(localStorage.getItem('airgame_ice_config_v1') || '{}'),
+    scrollOk: document.documentElement.scrollHeight <= innerHeight + 1,
+  }));
+  ok('Host restaura ICE a LAN y regenera oferta limpia', hostStored.cfg.mode === 'lan' && (await decode(lanOffer)).ice?.mode === 'lan' && hostStored.scrollOk);
 
-  /* ---------------- 12) Portada: pegar enlace del host y entrar como mando ---------------- */
+  /* ---------------- 13) Portada: pegar enlace del host y entrar como mando ---------------- */
   const landingCtlCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const landing2 = watch(await landingCtlCtx.newPage(), 'landing2');
   await landing2.goto(`${BASE}/index.html`, { waitUntil: 'networkidle' });
 
-  // Enlace invalido -> error visible
   await landing2.fill('#offer', 'https://example.com/juego');
   await landing2.fill('#name', 'Luis');
   await landing2.click('#join-form button[type=submit]');
@@ -313,8 +458,7 @@ try {
   }));
   ok('Portada rechaza enlace sin oferta', joinErr.hidden === false && /oferta/i.test(joinErr.text || '') && joinErr.path.endsWith('index.html'), joinErr.text);
 
-  // Enlace valido -> controller con nombre y oferta en hash
-  await landing2.fill('#offer', linkP4);
+  await landing2.fill('#offer', linkP3);
   await landing2.fill('#name', 'Luis');
   await landing2.click('#join-form button[type=submit]');
   await landing2.waitForFunction(() => location.pathname.endsWith('controller.html'), null, { timeout: 10000 });
@@ -327,12 +471,37 @@ try {
   ok('Portada lleva al mando con nombre y oferta en #o=', landingNav.name === 'Luis' && landingNav.hashOk && landingNav.answerLen > 50, JSON.stringify(landingNav));
   await landingCtlCtx.close();
 
+  /* ---------------- 14) Teclado local opcional (sin celulares) ---------------- */
+  const kbCtx = await browser.newContext({ viewport: { width: 1280, height: 960 } });
+  const kbHost = watch(await kbCtx.newPage(), 'kb-host');
+  await kbHost.goto(`${BASE}/host.html?game=pong&debug=1`, { waitUntil: 'domcontentloaded' });
+  await kbHost.waitForSelector('#btn-add-controller', { timeout: 10000 });
+  await kbHost.click('#options > summary');
+  await kbHost.waitForFunction(() => document.querySelector('#options')?.open === true, null, { timeout: 3000 });
+  await kbHost.selectOption('#local-players', '2');
+  await kbHost.click('#options > summary');
+  await kbHost.waitForFunction(() => document.querySelector('#options')?.open === false, null, { timeout: 3000 });
+  const kbInfo = await kbHost.evaluate(() => ({
+    slots: [...document.querySelectorAll('#slots-grid .slot.ok')].map((x) => x.innerText),
+    hintHidden: document.querySelector('#keyboard-hint')?.hidden,
+    localCount: [...window.__airgameHost.players.values()].filter((p) => p.source === 'local' && p.connected).length,
+    scrollOk: document.documentElement.scrollHeight <= innerHeight + 1,
+  }));
+  ok('Teclado local opcional activa P1/P2 y permite jugar sin celulares', kbInfo.localCount === 2 && kbInfo.slots.length === 2 && kbInfo.slots.every((t) => /teclado/i.test(t)) && kbInfo.hintHidden === false && kbInfo.scrollOk, JSON.stringify({ local: kbInfo.localCount }));
+  await kbHost.click('#btn-start');
+  await kbHost.waitForFunction(() => /Jugando/i.test(document.querySelector('#status')?.textContent || ''), null, { timeout: 5000 });
+  await sleep(200);
+  const kbRun = await kbHost.evaluate(() => ({ tick: window.__airgameHost.tick, running: window.__airgameHost.running }));
+  ok('Partida con teclado local inicia y simula', kbRun.running && kbRun.tick > 0, `tick=${kbRun.tick}`);
+  await kbCtx.close();
+
   /* ---------------- Errores JS ---------------- */
   const realErrors = errors.filter((e) => !/favicon\.ico/i.test(e));
   ok('Sin errores JS en host, mando y portada', realErrors.length === 0, realErrors.slice(0, 3).join(' | '));
 
   await hostCtx.close();
   await ctlCtx.close();
+  await ctl2Ctx.close();
 
   const failed = results.filter((r) => !r.pass);
   console.log(`\n${results.length - failed.length}/${results.length} checks OK`);
