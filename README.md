@@ -5,32 +5,36 @@ El **host es la única autoridad**: simula a 60 Hz con paso fijo y publica snaps
 Los mandos solo envían entradas y pintan lo que reciben. Cero simulación en el celular.
 
 - **100% estático, sin servidor propio**: no hay Node, ni WebSocket, ni relay propio en la app.
-  Todo `public/` se puede publicar en GitHub Pages (o cualquier hosting estático).
+  La raíz del repo se publica directo en GitHub Pages (o cualquier hosting estático).
 - **WebRTC `RTCDataChannel`** para entradas y estado; la señalización es **manual** (QR, enlace o
   texto pegado), sin *trickle ICE* y sin intermediarios.
-- **Conexión por defecto LAN** (`iceServers: []`, sin STUN). STUN y TURN son opcionales y se
-  configuran en **Opciones → Conexión (ICE)** del host y del mando.
+- **Conexión por defecto LAN** (`iceServers: []`, sin STUN). Si falla, el host ofrece **Reintentar
+  con STUN automático** (`stun:stun.l.google.com:19302`) y avisa de conectar ambos a la misma WiFi.
+  STUN y TURN también se configuran en **Opciones → Conexión (ICE)** del host y del mando.
 - **Sin secretos en el repo**: las credenciales TURN viven solo en `localStorage` de cada
   navegador, nunca en el repositorio ni en la URL. La oferta solo lleva información pública.
-- Juegos originales con canvas y WebAudio propios: **Pong**, **Bomber Arena** y **Duelo de Tanques**
-  (2 a 4 jugadores según el juego).
+- **15 juegos originales** (canvas propio, 1 a 4 jugadores según el juego): Pong, Bomber Arena y
+  Duelo de Tanques, más los 12 del catálogo en `docs/JUEGOS.md` (Punto Relámpago, Carrera de
+  Tortugas, Sillas Musicales, Pelea de Dedos, Voleibol de Cabezas, Supervivencia de la Baliza,
+  Carrera de Obstáculos, Balón Prisionero, King of the Hill, Aplastar Gusanos, Simon Dice y
+  Pato, Pato, Ganso).
 
 La interfaz usa un tema oscuro violeta con paneles de cristal, píldoras y botones grandes.
-Las fuentes **Nunito** y **Unbounded** se sirven localmente desde `public/fonts/` con sus
+Las fuentes **Nunito** y **Unbounded** se sirven localmente desde `fonts/` con sus
 licencias OFL: no hay CDN ni peticiones externas para renderizar la app.
 
 ## Arranque local
 
 ```bash
 npm install          # solo para las pruebas (Playwright); la app no tiene dependencias
-npm run serve        # http://localhost:8080 (sirve public/ con tools/serve.mjs)
+npm run serve        # http://localhost:8080 (sirve la raíz con tools/serve.mjs)
 ```
 
 `tools/serve.mjs` es un servidor estático mínimo **solo para desarrollo y pruebas**; no forma
 parte de la app ni de producción. También sirve cualquier estático, por ejemplo:
 
 ```bash
-python -m http.server 8080 -d public
+python -m http.server 8080
 ```
 
 Abrí `http://localhost:8080/` en la TV/PC (botón **Abrir pantalla** → `host.html`) y
@@ -125,7 +129,7 @@ js/
   host.js                    host: fichas de slots, asistente de conexión único, ICE, snapshots, teclado local
   controller.js              mando: conexión/juego, oferta/respuesta, opciones, proyección de snapshots
   landing.js                 portada: pegar enlace/oferta y entrar como mando
-  games/                     pong.js, bomberman.js, tanks.js
+  games/                     15 juegos + common.js (helpers de inputs y dibujo)
   net/
     codec.js                 codec m1. (compresión + base64url) y URL del mando
     signaling.js             oferta/respuesta manual (WebRTC), ICE desde config
@@ -137,6 +141,7 @@ tools/serve.mjs              servidor estático mínimo solo para desarrollo/E2E
 test/
   codec.test.mjs             codec m1.
   games.test.mjs             reset y victoria con slots activos (Pong, Bomber, Tanques)
+  all-games.test.mjs         los 12 juegos nuevos: simulación, serialización, dibujo y reglas
   ice-config.test.mjs        LAN/STUN/TURN, validación y que TURN no viaje en la oferta
   e2e.mjs                    Playwright: flujo manual completo oferta→respuesta→input
 docs/PLAN.md                 plan de trabajo
@@ -152,7 +157,7 @@ npm run test:e2e     # Playwright headless; levanta tools/serve.mjs en :8099 si 
 ```
 
 `test:e2e` usa `BASE=http://localhost:8080` si se define (servidor ya corriendo) y `E2E_PORT` para
-elegir puerto propio. Son **45 checks** y cubren: portada sin código de sala ni contadores falsos;
+elegir puerto propio. Son **47 checks** y cubren: portada sin código de sala ni contadores falsos;
 host en LAN por defecto y sin jugadores locales (0); opciones plegadas y sin panel `#players`;
 **Conectar mando** abre un único asistente (P1 → oferta QR/enlace con `#o=`); mando con nombre
 (sin etiqueta Sala) en pantalla de conexión → respuesta; aplicar respuesta → conexión, ruta local
@@ -163,7 +168,8 @@ de la partida**; **Opciones** abre el diálogo con oferta manual, regenerar e IC
 el mando y regenerar respuesta cierra el diálogo y vuelve a conexión; host regenera oferta, mando
 pega la nueva en Opciones y reconecta sin quedar mudo; P3 en modo TURN con metadata pública sin
 credenciales; aviso de TURN faltante; restauración a LAN; portada rechaza enlaces sin oferta y
-entra como mando; teclado local opcional (0/1/2) permite jugar sin celulares; sin errores JS.
+entra como mando; teclado local opcional (0/1/2) permite jugar sin celulares; los 15 juegos
+inician y simulan en el host sin errores; sin errores JS.
 
 Además del E2E, la revisión visual con Playwright comprobó el host de 800×600 a 1920×1080 (sin
 scroll ni recortes en el asistente, incluidos 960×600 y 900×540) y el mando de 320×568 a
@@ -182,7 +188,7 @@ cualquier workflow de Pages para evitar despliegues duplicados.
 
 ## Agregar un juego
 
-1. Creá `public/js/games/miJuego.js` con el contrato actual (los juegos son singletons que
+1. Creá `js/games/miJuego.js` con el contrato actual (los juegos son singletons que
    guardan su estado en `this.state`):
 
 ```js
@@ -215,9 +221,9 @@ const miJuego = {
 export { miJuego };
 ```
 
-2. Registralo en `public/js/registry.js` (`GAMES` y así aparece en el selector del host).
-3. Si el mando necesita dibujar algo propio, agregá la proyección en `public/js/controller.js`;
-   los inputs ya se normalizan en `public/js/input.js`.
+2. Registralo en `js/registry.js` (`GAMES`): aparece automáticamente en el selector del host.
+3. No hace falta tocar `js/controller.js`: el mando proyecta el estado usando el mismo `draw()`
+   del juego con el snapshot recibido. Los inputs ya se normalizan en `js/input.js`.
 
 ## Seguridad y privacidad
 

@@ -2,7 +2,7 @@
 import { ManualHostPeer } from './net/manual-peer.js';
 import { renderQrToCanvas, startCamera, stopCamera, scanQrFromVideo } from './net/qr.js';
 import { makeControllerUrl } from './net/codec.js';
-import { getGame } from './registry.js';
+import { GAMES, getGame } from './registry.js';
 import { loadIceConfig, saveIceConfig, buildIceServers, publicIceInfo, validateIceConfig, PUBLIC_STUN_URL } from './net/ice-config.js';
 
 const $ = (s) => document.querySelector(s);
@@ -57,7 +57,17 @@ function init() {
 }
 
 function bindUI() {
-  $('#game-select').value = state.gameId;
+  const select = $('#game-select');
+  if (select) {
+    select.innerHTML = '';
+    for (const def of Object.values(GAMES)) {
+      const opt = document.createElement('option');
+      opt.value = def.id;
+      opt.textContent = `${def.name} (${def.minPlayers === def.maxPlayers ? def.minPlayers : `${def.minPlayers}-${def.maxPlayers}`})`;
+      select.appendChild(opt);
+    }
+  }
+  select.value = state.gameId;
   $('#game-select').addEventListener('change', (e) => {
     state.gameId = e.target.value;
     loadGame(state.gameId);

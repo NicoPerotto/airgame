@@ -504,6 +504,29 @@ try {
   } catch {}
   const kbRun = await kbHost.evaluate(() => ({ tick: window.__airgameHost.tick, running: window.__airgameHost.running }));
   ok('Partida con teclado local inicia y simula', kbRun.running && kbRun.tick > 0, `tick=${kbRun.tick}`);
+
+  /* ---------------- 15) Los 15 juegos inician y simulan ---------------- */
+  const gameList = await kbHost.evaluate(() => [...document.querySelectorAll('#game-select option')].map((o) => o.value));
+  ok('El selector del host ofrece los 15 juegos', gameList.length === 15 && ['pong', 'bomberman', 'tanks', 'reflejos', 'tortugas', 'sillas', 'tiro', 'voleibol', 'baliza', 'esquiva', 'prisionero', 'hill', 'gusanos', 'simon', 'pato'].every((id) => gameList.includes(id)), gameList.join(','));
+  let gamesOk = 0;
+  const gamesFailed = [];
+  for (const id of gameList) {
+    await kbHost.evaluate((gid) => {
+      const h = window.__airgameHost;
+      for (const slot of ['P1', 'P2', 'P3', 'P4']) {
+        if (!h.players.has(slot)) h.players.set(slot, { slot, playerId: `local-${slot}`, name: `Local ${slot}`, connected: true, source: 'local', rtt: null });
+        else h.players.get(slot).connected = true;
+      }
+      document.querySelector('#game-select').value = gid;
+      document.querySelector('#game-select').dispatchEvent(new Event('change'));
+    }, id);
+    await kbHost.click('#btn-start');
+    try {
+      await kbHost.waitForFunction(() => window.__airgameHost?.tick > 2, null, { timeout: 2500 });
+      gamesOk++;
+    } catch { gamesFailed.push(id); }
+  }
+  ok('Los 15 juegos simulan en el host sin errores', gamesOk === 15, `ok=${gamesOk} fallidos=${gamesFailed.join(',')}`);
   await kbCtx.close();
 
   /* ---------------- Errores JS ---------------- */

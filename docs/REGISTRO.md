@@ -119,3 +119,24 @@ Estado de cada punto del análisis. Leyenda: `[ ]` pendiente, `[~]` en curso, `[
 - Ejecución final 2026-12-17:
   - `npm test` → **17/17** tests OK (codec 3, juegos 10, ICE 4), 0 fallos.
   - `npm run test:e2e` → **30/30** checks OK, sin errores JS. Cubre portada sin código/contadores, host en LAN, "Agregar mando" (P3 y luego P4), oferta QR/enlace, respuesta del mando con nombre, conexión y ruta local, canvas dibujado, input táctil sostenido/liberado, inicio de partida, guardado ICE en mando, regenerar respuesta, regenerar oferta + pegar oferta nueva + reconexión con input funcional, metadata TURN sin credenciales, aviso TURN faltante, restauración a LAN y flujo de portada (rechazo de enlace inválido y entrada como mando).
+
+---
+
+# Registro 26 — Catálogo de 12 juegos nuevos (2026-12-22)
+
+- `docs/JUEGOS.md`: catálogo de los 12 juegos propuestos, todos marcados `[x]` con archivo, reglas y controles.
+- `js/games/common.js`: helpers compartidos (`SLOTS`, `COLORS`, `activeSlots`, `sampleTaps` con detección de flanco para pulsos, `direction`, `ring`, `box`, `restartOnStart`). Los inputs del mando son booleanos sostenidos: sin flanco, un botón mantenido activaría acciones cada tick.
+- 12 juegos nuevos en `js/games/`, con `create/reset/update/draw`, estado JSON-serializable, `this.activeSlots`, cuenta atrás, `mode: 'over'` y revancha con START:
+  - `reflejos.js` (Punto Relámpago), `tortugas.js` (Carrera de Tortugas), `sillas.js` (Sillas Musicales)
+  - `tiro.js` (Pelea de Dedos), `voleibol.js` (Voleibol de Cabezas)
+  - `baliza.js` (Supervivencia de la Baliza), `esquiva.js` (Carrera de Obstáculos), `prisionero.js` (Balón Prisionero)
+  - `hill.js` (King of the Hill), `gusanos.js` (Aplastar Gusanos)
+  - `simon.js` (Simon Dice), `pato.js` (Pato, Pato, Ganso)
+- `js/registry.js`: los 15 juegos registrados en `GAMES`.
+- `js/host.js`: el selector `#game-select` se llena automáticamente desde `GAMES` (nombre y rango de jugadores).
+- `js/controller.js`: reemplazadas las proyecciones hardcodeadas (Pong/Bomber/Tanks) por una proyección genérica que llama al `draw()` del juego con el snapshot recibido (`def.draw.call({ state: v }, ctx, R)`): el celular muestra correctamente los 15 juegos sin duplicar código de dibujo.
+- `package.json`: `npm run serve` corrige la ruta de `public` a la raíz y `npm test` incluye `test/all-games.test.mjs`.
+- `test/all-games.test.mjs`: 6 tests que comprueban metadatos, simulación + dibujo + serialización de los 12 juegos y reglas concretas (reflejos, tiro, hill/gusanos, simon/pato).
+- `test/e2e.mjs`: +2 checks (selector de 15 juegos y los 15 juegos iniciando y simulando en el host) → **47 checks**.
+- Correcciones detectadas por los tests durante la implementación: `simon.js` arrancaba con secuencia vacía y usaba direcciones sostenidas; `voleibol.js` referenciaba `d` fuera de ámbito; `gusanos.js` permitía aplastar el mismo gusano dos veces en un tick; `tiro.js` tenían un decaimiento demasiado fuerte que impedía ganar pulsando rápido.
+- Resultado 2026-12-22: `npm test` → **23/23**, `npm run test:e2e` → **47/47**, sin errores JS.

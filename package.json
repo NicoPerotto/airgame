@@ -4,8 +4,8 @@
   "description": "Ecosistema multijugador en navegador: celular como mando, WebRTC/RTCDataChannel, host autoritativo. 100% estatico (sin servidor).",
   "type": "module",
   "scripts": {
-    "serve": "node tools/serve.mjs public 8080",
-    "test": "node --test test/codec.test.mjs test/games.test.mjs test/ice-config.test.mjs",
+    "serve": "node tools/serve.mjs . 8080",
+    "test": "node --test test/codec.test.mjs test/games.test.mjs test/ice-config.test.mjs test/all-games.test.mjs",
     "test:e2e": "node test/e2e.mjs"
   },
   "devDependencies": {
