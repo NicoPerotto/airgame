@@ -16,7 +16,10 @@ test('ICE por defecto: modo LAN, sin STUN/TURN', () => {
 });
 
 test('ICE modo STUN: valida URL y construye servidor', () => {
-  assert.match(validateIceConfig({ mode: 'stun', stunUrl: '' }) || '', /STUN/i);
+  // modo stun sin URL propia es valido: usa el STUN public automatico (Google).
+  assert.equal(validateIceConfig({ mode: 'stun', stunUrl: '' }), null);
+  const cfgDefault = { mode: 'stun', stunUrl: '' };
+  assert.deepEqual(buildIceServers(cfgDefault), [{ urls: 'stun:stun.l.google.com:19302' }]);
   const cfg = { mode: 'stun', stunUrl: 'stun:stun.example.org:3478' };
   assert.equal(validateIceConfig(cfg), null);
   assert.deepEqual(buildIceServers(cfg), [{ urls: 'stun:stun.example.org:3478' }]);

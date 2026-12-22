@@ -223,9 +223,9 @@ function onPeerState(s) {
     $('#conn-dot').className = 'dot off';
     const mode = state.ice?.mode || 'lan';
     const tip = mode === 'lan'
-      ? 'No se estableció la conexión. Abrí Opciones > Conexión (ICE), probá STUN o TURN y regenerá la respuesta.'
+      ? 'No se estableció la conexión. Probá que el celular y la tele estén en la misma WiFi, o configurá STUN/TURN en Opciones y regenerá la respuesta.'
       : mode === 'stun'
-        ? 'La conexión con STUN falló. Abrí Opciones > Conexión (ICE), probá TURN y regenerá la respuesta.'
+        ? 'La conexión con STUN falló. Probá que estén en la misma WiFi o configurá TURN en Opciones y regenerá la respuesta.'
         : 'La conexión con TURN falló. Revisá URL y credenciales en Opciones > Conexión (ICE) y regenerá la respuesta.';
     setStatus(tip, true);
     setPairStatus(tip, true);

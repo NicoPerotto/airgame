@@ -7,6 +7,9 @@
  */
 const KEY = 'airgame_ice_config_v1';
 
+/** Servidor STUN público de Google. Se usa como fallback automático cuando el usuario no configura nada. */
+export const PUBLIC_STUN_URL = 'stun:stun.l.google.com:19302';
+
 export function defaultIceConfig() {
   return { mode: 'lan', stunUrl: '', turnUrl: '', turnUser: '', turnPass: '' };
 }
@@ -19,6 +22,25 @@ export function normalizeIceConfig(cfg) {
   c.turnUser = String(c.turnUser || '');
   c.turnPass = String(c.turnPass || '');
   return c;
+}
+
+/** Servidores ICE efectivos para una config dada.
+ * - lan: [] (intento directo local, sin servidores externos).
+ * - stun: STUN configurado o, si falta, el STUN público automático.
+ * - turn: STUN (configurado o público automático) + TURN con credenciales del usuario.
+ */
+export function buildIceServers(cfg) {
+  const c = normalizeIceConfig(cfg);
+  if (c.mode === 'lan') return [];
+  const stunUrl = c.stunUrl || PUBLIC_STUN_URL;
+  const servers = [{ urls: stunUrl }];
+  if (c.mode === 'turn' && c.turnUrl) {
+    const turn = { urls: c.turnUrl };
+    if (c.turnUser) turn.username = c.turnUser;
+    if (c.turnPass) turn.credential = c.turnPass;
+    servers.push(turn);
+  }
+  return servers;
 }
 
 export function loadIceConfig() {
@@ -41,7 +63,7 @@ export function clearIceConfig() {
 
 export function validateIceConfig(cfg) {
   const c = normalizeIceConfig(cfg);
-  if (c.mode === 'stun' && !c.stunUrl) return 'Indica una URL STUN (ej: stun:stun.l.google.com:19302).';
+  // modo stun sin URL propia es valido: usamos el STUN public automatico.
   if (c.mode === 'turn') {
     if (!c.turnUrl) return 'Indica la URL TURN (ej: turn:tu-servidor:3478).';
     if (!/^turns?:/.test(c.turnUrl)) return 'La URL TURN debe empezar con turn: o turns:.';
@@ -49,20 +71,6 @@ export function validateIceConfig(cfg) {
   }
   if (c.stunUrl && !/^stuns?:/.test(c.stunUrl)) return 'La URL STUN debe empezar con stun: o stuns:.';
   return null;
-}
-
-export function buildIceServers(cfg) {
-  const c = normalizeIceConfig(cfg);
-  if (c.mode === 'lan') return [];
-  const servers = [];
-  if (c.stunUrl) servers.push({ urls: c.stunUrl });
-  if (c.mode === 'turn' && c.turnUrl) {
-    const turn = { urls: c.turnUrl };
-    if (c.turnUser) turn.username = c.turnUser;
-    if (c.turnPass) turn.credential = c.turnPass;
-    servers.push(turn);
-  }
-  return servers;
 }
 
 /** Datos publicos que viajan en la oferta (nunca credenciales TURN). */

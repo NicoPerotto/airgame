@@ -3,7 +3,7 @@ import { ManualHostPeer } from './net/manual-peer.js';
 import { renderQrToCanvas, startCamera, stopCamera, scanQrFromVideo } from './net/qr.js';
 import { makeControllerUrl } from './net/codec.js';
 import { getGame } from './registry.js';
-import { loadIceConfig, saveIceConfig, buildIceServers, publicIceInfo, validateIceConfig } from './net/ice-config.js';
+import { loadIceConfig, saveIceConfig, buildIceServers, publicIceInfo, validateIceConfig, PUBLIC_STUN_URL } from './net/ice-config.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -239,9 +239,9 @@ function onPeerState(slot, s) {
     if (s.state === 'failed') {
       const mode = loadIceConfig().mode;
       const tip = mode === 'lan'
-        ? 'No se pudo conectar en esta red. Abrí Opciones, probá STUN o TURN y regenerá la oferta.'
+        ? 'No se pudo conectar directamente. Probá que el celular y la tele estén en la misma WiFi, o configurá STUN/TURN en Opciones y regenerá la oferta.'
         : mode === 'stun'
-          ? 'No se pudo conectar con STUN. Abrí Opciones, probá TURN y regenerá la oferta.'
+          ? 'No se pudo conectar con STUN. Probá que estén en la misma WiFi o configurá TURN en Opciones y regenerá la oferta.'
           : 'No se pudo conectar con TURN. Revisá URL y credenciales en Opciones y regenerá la oferta.';
       if (state.pairSlot === slot) pairMsg(tip, true);
       setStatus('Conexión fallida. Revisá Opciones > Conexión (ICE).', true);
@@ -541,6 +541,9 @@ function renderPairing() {
   if (!box) return;
   const slot = state.pairSlot;
   const free = nextFreeSlot();
+  const peer = state.peers.get(slot);
+  const cfg = loadIceConfig();
+  const showAutoRetry = slot && peer?.state === 'failed' && cfg.mode === 'lan';
   if (addBtn) {
     addBtn.style.display = slot ? 'none' : '';
     addBtn.disabled = !free;
@@ -580,7 +583,12 @@ function renderPairing() {
         <div><button class="ghost small" id="btn-scan-stop">Detener cámara</button></div>
       </div>
       <p class="pair-msg" id="pair-msg"></p>
-    </div>`;
+      ${showAutoRetry ? `
+      <div class="pair-actions auto-retry">
+        <button class="primary small" id="btn-auto-retry-stun">Reintentar con STUN automático</button>
+      </div>
+      ` : ''}
+    </div>`;;
   const on = (id, fn) => document.getElementById(id)?.addEventListener('click', fn);
   on('btn-copy-link', copyPairLink);
   on('btn-regen-offer', () => handleGenerateOffer(slot));
@@ -588,6 +596,9 @@ function renderPairing() {
   on('btn-apply-answer', () => handleApplyAnswer(slot));
   on('btn-scan-answer', () => handleScanAnswer(slot));
   on('btn-scan-stop', stopScan);
+  if (showAutoRetry) {
+    document.getElementById('btn-auto-retry-stun')?.addEventListener('click', () => handleAutoRetryWithStun(slot));
+  }
 }
 
 function renderPairingStatus(slot) {
@@ -737,6 +748,29 @@ function cancelPairing() {
   renderLobby();
   renderPairing();
   setStatus('Listo. Conectá un mando o pulsá Iniciar.');
+}
+
+async function handleAutoRetryWithStun(slot) {
+  // Cambiar a modo STUN con el servidor público automático (sin que el usuario tenga que escribir nada).
+  const next = {
+    mode: 'stun',
+    stunUrl: PUBLIC_STUN_URL,
+    turnUrl: '',
+    turnUser: '',
+    turnPass: '',
+  };
+  state.ice = saveIceConfig(next);
+  // Reflejar el cambio en el panel ICE si está abierto.
+  const modeEl = $('#ice-mode');
+  const stunEl = $('#ice-stun');
+  const turnFields = $('#ice-turn-fields');
+  if (modeEl) modeEl.value = 'stun';
+  if (stunEl) stunEl.value = PUBLIC_STUN_URL;
+  if (turnFields) turnFields.hidden = true;
+  // Regenerar oferta con STUN.
+  pairMsg('Regenerando oferta con STUN automático...');
+  await handleGenerateOffer(slot);
+  pairMsg('Oferta lista con STUN automático. Volvé a escanear el QR o copiar el enlace en el celular.');
 }
 
 function addNextController() {
