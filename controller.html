@@ -21,12 +21,16 @@
         <b id="player-name">--</b>
       </span>
     </div>
+    <div class="hud-status">
+      <p id="status" class="status ok">Esperando conexión...</p>
+    </div>
     <div class="hud-center">
       <span class="muted small">Slot</span>
       <b id="my-slot">--</b>
     </div>
     <div class="hud-right">
       <span class="rtt-box"><span class="muted small">RTT</span><b id="rtt">--</b></span>
+      <button id="btn-fullscreen" class="icon-btn" type="button" aria-label="Pantalla completa" hidden>Pantalla completa</button>
       <button id="btn-options" class="icon-btn" type="button" aria-label="Opciones">Opciones</button>
     </div>
   </header>
@@ -49,10 +53,6 @@
   </section>
 
   <div class="play-area" id="play-area" hidden>
-    <div class="status-bar">
-      <p id="status" class="status ok">Esperando conexión...</p>
-    </div>
-
     <div class="controls">
       <div class="pad-left">
         <div id="joystick" class="joystick" role="application" aria-label="Joystick analógico">

@@ -63,12 +63,20 @@ function init() {
     state.session?.link.send({ t: 'bye' });
   });
   $('#btn-options')?.addEventListener('click', () => openOptionsDialog());
+  $('#btn-fullscreen')?.addEventListener('click', () => toggleFullscreen());
+  document.addEventListener('fullscreenchange', updateFullscreenButton);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && state.connected) keepAwake(); });
+  updateFullscreenButton();
   $('#btn-close-options')?.addEventListener('click', closeOptionsDialog);
   optionsDialog?.addEventListener('click', (e) => {
     if (e.target === optionsDialog) closeOptionsDialog();
   });
   $('#btn-save-ice')?.addEventListener('click', saveIceAndReconnect);
-  $('#btn-reconnect')?.addEventListener('click', () => { if (roomCode && state.name) connect(); });
+  $('#btn-reconnect')?.addEventListener('click', () => {
+    if (!roomCode || !state.name) return;
+    enterFullscreen(); // gesto del usuario: el navegador lo permite aca
+    connect();
+  });
   $('#name-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const name = cleanName($('#name-input')?.value);
@@ -77,6 +85,7 @@ function init() {
     state.name = name;
     $('#player-name').textContent = name;
     $('#name-form').hidden = true;
+    enterFullscreen(); // gesto del usuario (tocar Entrar): pedimos pantalla completa aca
     connect();
   });
   bindIcePanel();
@@ -151,6 +160,7 @@ function onLinkOpen() {
   setStatus('Conectado. Esperando tu lugar en la pantalla...');
   state.session?.link.send({ t: 'hello', pid, name: state.name });
   showPlayScreen();
+  keepAwake();
 }
 
 function onLinkClosed() {
@@ -274,6 +284,44 @@ function closeOptionsDialog() {
   if (!optionsDialog?.open) return;
   if (typeof optionsDialog.close === 'function') optionsDialog.close();
   else optionsDialog.removeAttribute('open');
+}
+
+/* ---------------- Pantalla completa y pantalla encendida ---------------- */
+
+// Solo funciona dentro de un gesto del usuario (toque/click). Se llama desde "Entrar" y "Reconectar".
+async function enterFullscreen() {
+  const el = document.documentElement;
+  if (!document.fullscreenEnabled || document.fullscreenElement) return;
+  try { await el.requestFullscreen({ navigationUI: 'hide' }); } catch {}
+  // Bloquear orientación solo funciona en pantalla completa y en Android; en otros lados se ignora.
+  try { await screen.orientation?.lock?.('landscape'); } catch {}
+  updateFullscreenButton();
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) {
+    document.exitFullscreen?.().catch(() => {});
+    try { screen.orientation?.unlock?.(); } catch {}
+  } else {
+    enterFullscreen();
+  }
+}
+
+function updateFullscreenButton() {
+  const btn = $('#btn-fullscreen');
+  if (!btn) return;
+  btn.hidden = !document.fullscreenEnabled;
+  btn.textContent = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa';
+}
+
+// Mantiene la pantalla encendida mientras se juega (si el navegador lo soporta).
+let wakeLock = null;
+async function keepAwake() {
+  if (!('wakeLock' in navigator) || wakeLock) return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch {}
 }
 
 /* ---------------- Conexion (ICE) ---------------- */
