@@ -140,3 +140,23 @@ Estado de cada punto del análisis. Leyenda: `[ ]` pendiente, `[~]` en curso, `[
 - `test/e2e.mjs`: +2 checks (selector de 15 juegos y los 15 juegos iniciando y simulando en el host) → **47 checks**.
 - Correcciones detectadas por los tests durante la implementación: `simon.js` arrancaba con secuencia vacía y usaba direcciones sostenidas; `voleibol.js` referenciaba `d` fuera de ámbito; `gusanos.js` permitía aplastar el mismo gusano dos veces en un tick; `tiro.js` tenían un decaimiento demasiado fuerte que impedía ganar pulsando rápido.
 - Resultado 2026-12-22: `npm test` → **23/23**, `npm run test:e2e` → **47/47**, sin errores JS.
+
+### Emparejamiento por sala con PeerJS (reemplaza la señalización manual)
+
+- Decisión: la TV no puede leer QR, así que la respuesta del celular no podía volver a la pantalla sin un intermediario.
+  Se usa PeerJS 1.5.5 (MIT) con su servidor público, sin cuenta ni claves. Supabase (`docs/debate.md`) queda descartado.
+- La pantalla abre una sala con un código de 6 caracteres (peer id `airgame-<CODIGO>`) y muestra un QR de `controller.html#r=CODIGO`.
+  El celular se conecta al código; no hay oferta ni respuesta que copiar.
+- Cada mando abre dos conexiones PeerJS: `ctrl` (fiable: hello, slot, estado, ping/pong) y `ll` (sin orden: inputs y snapshots).
+  PeerJS solo permite `ordered: false`, no `maxRetransmits: 0`; el canal `ll` sigue reintentando paquetes perdidos.
+- Nuevo módulo `js/net/room.js` (`HostRoom`, `joinRoom`, `Link`). Se eliminan `manual-peer.js`, `signaling.js` y `codec.js`.
+- Host: asignación automática de P1 a P4; el mando que vuelve recupera su slot durante la sala. Se libera un slot por
+  mensaje `bye` o tras 8 s sin mensajes (ping de 1,5 s). La configuración ICE reabre la sala.
+- Mando: entra con el código de la URL o con la portada (`index.html`), pide nombre si no lo tiene guardado,
+  y muestra un botón Reconectar. El panel de respuesta, el escaneo y "Pegar oferta" desaparecen.
+- Portada: el formulario pide código o enlace y nombre.
+- `vendor/peerjs.min.js` copiado desde `node_modules/peerjs/dist`; `peerjs` agregado a `dependencies`.
+- Tests: `npm test` → **20/20** (`codec.test.mjs` eliminado). `npm run test:e2e` → **12/12** (sala, dos mandos, P1/P2,
+  15 juegos con 2 mandos —pato se niega por pedir 3—, reconexión a P1, portada y errores de JS). Requiere internet.
+- Pendiente: revisar visualmente el host y el mando con la nueva tarjeta de sala y el campo de código en la portada;
+  no se hizo en esta entrada. `npm audit --omit=dev` → 0 vulnerabilidades (la alerta alta es de Playwright, solo dev).

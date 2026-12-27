@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -35,17 +35,15 @@
     <div class="pair-card">
       <span class="kicker"><i></i>Mando listo</span>
       <p class="pair-title">Conectar con la <span class="grad">pantalla</span></p>
-      <p class="pair-status" id="pair-status">Esperando oferta...</p>
-      <div id="answer-wrap" hidden>
-        <div class="qr-shell"><canvas id="answer-qr"></canvas></div>
-        <p class="answer-hint">Mostrá este QR en la pantalla o copiá la respuesta y pegala en el host.</p>
-        <textarea id="answer-text" hidden readonly></textarea>
+      <p class="pair-status" id="pair-status">Buscando la sala...</p>
+      <form id="name-form" autocomplete="off" hidden>
         <div class="pair-actions">
-          <button class="primary" id="btn-copy-answer" type="button">Copiar respuesta</button>
+          <input id="name-input" maxlength="14" placeholder="Tu nombre" autocapitalize="words" enterkeyhint="go" required>
+          <button class="primary" type="submit">Entrar</button>
         </div>
-      </div>
-      <div class="pair-actions" id="pair-empty-actions">
-        <button id="btn-open-options" class="ghost" type="button">Pegar oferta manualmente</button>
+      </form>
+      <div class="pair-actions" id="pair-actions" hidden>
+        <button id="btn-reconnect" class="primary" type="button">Reconectar</button>
       </div>
     </div>
   </section>
@@ -55,7 +53,7 @@
       <canvas id="game-canvas" width="960" height="540"></canvas>
       <div id="overlay" class="overlay">
         <p id="status" class="status ok">Esperando conexión...</p>
-        <p id="conn-info" class="muted small">Escaneá o abrí el enlace del host para recibir la oferta.</p>
+        <p id="conn-info" class="muted small">Escaneá el QR de la pantalla para entrar a la sala.</p>
       </div>
     </div>
 
@@ -97,20 +95,7 @@
       <button id="btn-close-options" class="ghost small" type="button">Cerrar</button>
     </div>
 
-    <details id="offer-details">
-      <summary>Pegar oferta manualmente</summary>
-      <textarea id="offer-input" placeholder="Pegá acá la oferta del host"></textarea>
-      <div class="pair-actions">
-        <button id="btn-accept-offer" class="primary" type="button">Generar respuesta</button>
-      </div>
-    </details>
-
-    <div class="pair-actions dialog-actions">
-      <button id="btn-regen-answer" class="ghost" type="button">Regenerar respuesta</button>
-    </div>
-    <p class="pair-msg" id="dialog-msg"></p>
-
-    <details id="ice-details">
+    <details id="ice-details" open>
       <summary>Conexión (ICE)</summary>
       <div class="ice-grid">
         <label class="muted small">Modo
@@ -136,12 +121,14 @@
         </div>
       </div>
       <div class="pair-actions">
-        <button id="btn-save-ice" class="primary small" type="button">Guardar conexión</button>
+        <button id="btn-save-ice" class="primary small" type="button">Guardar y reconectar</button>
       </div>
       <p class="muted small" id="ice-status"></p>
     </details>
+    <p class="pair-msg" id="dialog-msg"></p>
   </dialog>
 </div>
+<script src="vendor/peerjs.min.js"></script>
 <script type="module" src="js/controller.js"></script>
 </body>
 </html>

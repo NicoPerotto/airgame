@@ -1,4 +1,6 @@
-/* Landing: portada estática sin servidor. CTA a host y pegado de enlace/oferta para entrar como mando. */
+/* Landing: portada estática. CTA a host y entrada como mando con el codigo de la sala (o su enlace). */
+
+import { normalizeRoomCode, isValidRoomCode } from './net/room.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s, ctx = document) => [...ctx.querySelectorAll(s)];
@@ -21,9 +23,9 @@ setInterval(() => {
   if (tag) tag.textContent = SLIDE_NAMES[slides[slideIdx]?.dataset.game] || '';
 }, 5000);
 
-/* ---------- entrada como mando con enlace u oferta pegada ---------- */
+/* ---------- entrada como mando con codigo o enlace ---------- */
 const joinForm = $('#join-form');
-const offerInput = $('#offer');
+const roomInput = $('#room');
 const nameInput = $('#name');
 const errEl = $('#join-err');
 
@@ -34,45 +36,42 @@ function showError(msg) {
 }
 
 /**
- * Acepta el enlace completo del host (controller.html#o=m1....) o la oferta cruda.
- * Devuelve { payload, name } o { error }.
+ * Acepta el codigo de la sala ("K7QM2H", "K7Q-M2H") o un enlace del host (controller.html#r=K7QM2H).
+ * Devuelve { code } o { error }.
  */
-function extractOffer(raw) {
+function extractRoom(raw) {
   const text = (raw || '').trim();
-  if (!text) return { error: 'Pegá el enlace o la oferta que te dio la pantalla.' };
+  if (!text) return { error: 'Escribí el código de la sala que muestra la pantalla.' };
 
   if (/^https?:\/\//i.test(text)) {
     try {
       const url = new URL(text);
       const hp = new URLSearchParams((url.hash || '').replace(/^#/, ''));
-      const payload = hp.get('o');
-      if (!payload) return { error: 'Ese enlace no trae una oferta del host (falta #o=...).' };
-      return { payload, name: url.searchParams.get('name') || '' };
+      const code = normalizeRoomCode(hp.get('r') || '');
+      if (!isValidRoomCode(code)) return { error: 'Ese enlace no trae un código de sala válido.' };
+      return { code };
     } catch {
       return { error: 'El enlace no es válido.' };
     }
   }
 
-  const payload = text.replace(/\s+/g, '');
-  if (!/^[A-Za-z0-9_.-]+$/.test(payload)) {
-    return { error: 'La oferta tiene caracteres que no corresponden. Copiala de nuevo desde la pantalla.' };
-  }
-  return { payload, name: '' };
+  const code = normalizeRoomCode(text);
+  if (!isValidRoomCode(code)) return { error: 'El código de sala tiene 6 letras o números. Revisá lo que muestra la pantalla.' };
+  return { code };
 }
 
 joinForm?.addEventListener('submit', (e) => {
   e.preventDefault();
   if (errEl) errEl.hidden = true;
 
-  const { payload, name: urlName, error } = extractOffer(offerInput?.value);
-  if (error) { showError(error); offerInput?.focus(); return; }
+  const { code, error } = extractRoom(roomInput?.value);
+  if (error) { showError(error); roomInput?.focus(); return; }
 
-  const name = ((nameInput?.value || '').trim() || urlName || '').slice(0, 14);
+  const name = (nameInput?.value || '').trim().slice(0, 14);
   if (!name) { showError('Escribí tu nombre.'); nameInput?.focus(); return; }
 
   const url = new URL('controller.html', location.href);
-  url.searchParams.set('pid', 'ctl_' + Math.random().toString(36).slice(2, 10));
   url.searchParams.set('name', name);
-  url.hash = 'o=' + payload;
+  url.hash = 'r=' + code;
   location.href = url.toString();
 });

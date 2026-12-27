@@ -73,20 +73,4 @@ export function validateIceConfig(cfg) {
   return null;
 }
 
-/** Datos publicos que viajan en la oferta (nunca credenciales TURN). */
-export function publicIceInfo(cfg) {
-  const c = normalizeIceConfig(cfg);
-  return {
-    mode: c.mode,
-    stun: (c.mode === 'lan' || !c.stunUrl) ? [] : [c.stunUrl],
-    turn: c.mode === 'turn',
-  };
-}
 
-/** Servidores ICE inferidos de la info publica de la oferta (solo STUN; TURN no viaja). */
-export function iceServersFromOffer(info) {
-  if (!info) return [];
-  const out = [];
-  if (Array.isArray(info.stun)) for (const url of info.stun) if (url) out.push({ urls: url });
-  return out;
-}
