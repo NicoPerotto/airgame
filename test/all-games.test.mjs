@@ -50,7 +50,7 @@ test('los 12 juegos nuevos están registrados con metadatos válidos', () => {
     assert.equal(typeof g.draw, 'function');
     assert.equal(getGame(id), g);
   }
-  assert.equal(Object.keys(GAMES).length, 15);
+  assert.equal(Object.keys(GAMES).length, 16);
 });
 
 test('los 12 juegos simulan y dibujan sin errores con entradas variadas', () => {
@@ -164,4 +164,23 @@ test('Simon Dice y Pato Pato Ganso: progresan con la entrada correcta', () => {
   const goose = pato.state.goose;
   pato.update({ dt: 1 / 60, tick: t++, inputs: { [goose]: { actionA: true } }, emit: () => {} });
   assert.equal(pato.state.score[goose], 1);
+});
+
+test('Saltarín: junta monedas, termina con ganador y reinicia con START', () => {
+  const g = getGame('saltarin');
+  g.activeSlots = ['P1', 'P2'];
+  g.state = g.create();
+  const events = [];
+  let t = 0;
+  // cuenta atras y luego 60 s de juego (dt 1/60)
+  while (g.state.mode !== 'over' && t++ < 60 * 80) {
+    const inputs = { P1: { axisX: Math.sin(t / 20), actionA: t % 45 === 0 }, P2: { axisX: -1, actionA: t % 60 === 0 } };
+    g.update({ dt: 1 / 60, tick: t, inputs, emit: (e) => events.push(e) });
+    JSON.stringify(g.state);
+  }
+  assert.equal(g.state.mode, 'over');
+  assert.ok(events.some((e) => e.t === 'win'));
+  assert.ok(g.state.players.P1.score + g.state.players.P2.score > 0, 'nadie junto monedas');
+  g.update({ dt: 1 / 60, tick: t++, inputs: { P1: { start: true }, P2: {} }, emit: () => {} });
+  assert.equal(g.state.mode, 'countdown');
 });

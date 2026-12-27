@@ -22,6 +22,7 @@ import { hill } from './games/hill.js';
 import { gusanos } from './games/gusanos.js';
 import { simon } from './games/simon.js';
 import { pato } from './games/pato.js';
+import { saltarin } from './games/saltarin.js';
 
 export const GAMES = {
   pong, bomberman, tanks,
@@ -29,7 +30,7 @@ export const GAMES = {
   tiro, voleibol,
   baliza, esquiva, prisionero,
   hill, gusanos,
-  simon, pato,
+  simon, pato, saltarin,
 };
 
 export function getGame(id) { return GAMES[id] || pong; }
