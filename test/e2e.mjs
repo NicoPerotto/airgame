@@ -42,14 +42,18 @@ try {
   /* ---------- Mando 1 entra con el codigo ---------- */
   const c1 = await newPage();
   await c1.page.goto(`${BASE}/controller.html?name=Ana#r=${code}`);
+  await c1.page.waitForSelector('#name-form:not([hidden])', { timeout: TIMEOUT });
+  await c1.page.click('#name-form button[type=submit]');
   await c1.page.waitForSelector('#play-area:not([hidden])', { timeout: TIMEOUT });
-  check('el mando entra solo con el codigo (sin pegar nada)', true);
+  check('el mando muestra su entrada con el nombre precargado y entra con Entrar', true);
   await host.page.waitForFunction(() => window.__airgameHost.players.get('P1')?.connected, null, { timeout: TIMEOUT });
   check('el primer mando recibe P1', await host.page.evaluate(() => window.__airgameHost.players.get('P1')?.name === 'Ana'));
 
   /* ---------- Mando 2 ---------- */
   const c2 = await newPage();
   await c2.page.goto(`${BASE}/controller.html?name=Beto#r=${code}`);
+  await c2.page.waitForSelector('#name-form:not([hidden])', { timeout: TIMEOUT });
+  await c2.page.click('#name-form button[type=submit]');
   await c2.page.waitForSelector('#play-area:not([hidden])', { timeout: TIMEOUT });
   await host.page.waitForFunction(() => window.__airgameHost.players.get('P2')?.connected, null, { timeout: TIMEOUT });
   check('el segundo mando recibe P2', await host.page.evaluate(() => window.__airgameHost.players.get('P2')?.name === 'Beto'));
@@ -78,6 +82,8 @@ try {
   check('al cerrar el mando, su slot queda libre', true);
   const c1b = await newPage();
   await c1b.page.goto(`${BASE}/controller.html?name=Ana#r=${code}`);
+  await c1b.page.waitForSelector('#name-form:not([hidden])', { timeout: TIMEOUT });
+  await c1b.page.click('#name-form button[type=submit]');
   await c1b.page.waitForSelector('#play-area:not([hidden])', { timeout: TIMEOUT });
   await host.page.waitForFunction(() => window.__airgameHost.players.get('P1')?.connected, null, { timeout: TIMEOUT });
   check('el mando que reconecta recupera su slot P1', true);

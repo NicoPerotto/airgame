@@ -49,25 +49,21 @@
   </section>
 
   <div class="play-area" id="play-area" hidden>
-    <div class="stage">
-      <canvas id="game-canvas" width="960" height="540"></canvas>
-      <div id="overlay" class="overlay">
-        <p id="status" class="status ok">Esperando conexión...</p>
-        <p id="conn-info" class="muted small">Escaneá el QR de la pantalla para entrar a la sala.</p>
-      </div>
+    <div class="status-bar">
+      <p id="status" class="status ok">Esperando conexión...</p>
     </div>
 
     <div class="controls">
       <div class="pad-left">
-        <div class="dpad" role="group" aria-label="Direcciones">
-          <button class="btn btn-up" data-action="up" aria-label="Arriba"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5l7 9H5z"/></svg></button>
-          <button class="btn btn-left" data-action="left" aria-label="Izquierda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l9-7v14z"/></svg></button>
-          <button class="btn btn-down" data-action="down" aria-label="Abajo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19l-7-9h14z"/></svg></button>
-          <button class="btn btn-right" data-action="right" aria-label="Derecha"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12l-9 7V5z"/></svg></button>
-        </div>
         <div id="joystick" class="joystick" role="application" aria-label="Joystick analógico">
           <div class="joy-base"></div>
           <div class="knob"></div>
+        </div>
+      </div>
+
+      <div class="pad-center">
+        <div class="actions">
+          <button class="btn btn-start" data-action="start" aria-label="Start">START</button>
         </div>
       </div>
 
@@ -75,7 +71,6 @@
         <div class="actions">
           <button class="btn btn-a" data-action="actionA" aria-label="Acción A">A</button>
           <button class="btn btn-b" data-action="actionB" aria-label="Acción B">B</button>
-          <button class="btn btn-start" data-action="start" aria-label="Start">S</button>
         </div>
       </div>
     </div>

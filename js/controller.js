@@ -1,7 +1,6 @@
 import { joinRoom, normalizeRoomCode, isValidRoomCode, formatRoomCode } from './net/room.js';
 import { InputLayer } from './input.js';
 import { loadIceConfig, saveIceConfig, buildIceServers, validateIceConfig } from './net/ice-config.js';
-import { getGame } from './registry.js';
 
 const $ = (s) => document.querySelector(s);
 
@@ -26,8 +25,6 @@ const state = {
   ice: loadIceConfig(),
 };
 
-const canvas = $('#game-canvas');
-const ctx = canvas.getContext('2d');
 const appEl = $('#app');
 const pairPanel = $('#pair-panel');
 const playArea = $('#play-area');
@@ -97,21 +94,17 @@ function init() {
     return;
   }
 
-  const savedName = cleanName(params.get('name') || localStorage.getItem('airgame_name') || '');
-  if (savedName) {
-    state.name = savedName;
-    $('#player-name').textContent = savedName;
-    connect();
-  } else {
-    showNameForm();
-  }
+  // Siempre se muestra la pantalla de entrada (nombre + sala); el nombre guardado solo viene precargado.
+  showNameForm(cleanName(params.get('name') || localStorage.getItem('airgame_name') || ''));
 }
 
-function showNameForm() {
+function showNameForm(prefill = '') {
   const form = $('#name-form');
+  const input = $('#name-input');
+  if (input) input.value = prefill;
   if (form) form.hidden = false;
-  setPairStatus('Escribí tu nombre para entrar a la partida.');
-  requestAnimationFrame(() => $('#name-input')?.focus());
+  setPairStatus('Revisá tu nombre y entrá a la partida.');
+  requestAnimationFrame(() => input?.focus());
 }
 
 function connect() {
@@ -154,7 +147,6 @@ function disconnect() {
 function onLinkOpen() {
   clearTimeout(state.failTimer);
   state.connected = true;
-  $('#overlay')?.classList.add('hidden');
   $('#conn-dot').className = 'dot on';
   setStatus('Conectado. Esperando tu lugar en la pantalla...');
   state.session?.link.send({ t: 'hello', pid, name: state.name });
@@ -163,7 +155,6 @@ function onLinkOpen() {
 
 function onLinkClosed() {
   state.connected = false;
-  $('#overlay')?.classList.remove('hidden');
   $('#conn-dot').className = 'dot off';
   const msg = 'Se perdió la conexión con la pantalla.';
   setStatus(msg, true);
@@ -216,12 +207,10 @@ function onHostMessage(msg) {
   if (msg.t === 'state') {
     state.lastState = msg.v;
     state.gameId = msg.v?.game || state.gameId;
-    if (msg.v?.logical) state.logical = msg.v.logical;
     if (msg.v?.slots && msg.v.slots[pid]) {
       state.slot = msg.v.slots[pid];
       $('#my-slot').textContent = state.slot;
     }
-    draw(msg.v);
   }
 }
 
@@ -250,7 +239,6 @@ function showPlayScreen() {
   if (pairPanel) pairPanel.hidden = true;
   if (playArea) playArea.hidden = false;
   appEl?.classList.add('playing');
-  if (state.lastState) requestAnimationFrame(() => draw(state.lastState));
 }
 
 function setStatus(msg, isError = false) {
@@ -331,51 +319,4 @@ function saveIceAndReconnect() {
   if (roomCode && state.name) connect();
 }
 
-/* ---------------- Render (proyeccion del estado del host) ---------------- */
 
-function draw(v) {
-  if (!v) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const rect = canvas.getBoundingClientRect();
-  const W = Math.max(1, Math.round(rect.width));
-  const H = Math.max(1, Math.round(rect.height));
-  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-
-  const logical = v.logical || state.logical || { w: 960, h: 540 };
-  const scale = Math.min(W / logical.w, H / logical.h);
-  const ox = (W - logical.w * scale) / 2;
-  const oy = (H - logical.h * scale) / 2;
-  ctx.save();
-  ctx.translate(ox, oy);
-  ctx.scale(scale, scale);
-
-  const id = v.game || state.gameId;
-  // Proyeccion generica: usamos el mismo draw() del juego con coordenadas logicas.
-  const def = getGame(id);
-  const logicalW = logical.w, logicalH = logical.h;
-  const R = {
-    ctx,
-    W: logicalW,
-    H: logicalH,
-    clear(fill = '#0b0f14') { ctx.fillStyle = fill; ctx.fillRect(0, 0, logicalW, logicalH); },
-    rect(x, y, w, h, fill) { ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); },
-    circle(x, y, r, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); },
-    text(str, x, y, { size = 16, color = '#fff', align = 'left', baseline = 'alphabetic', weight = 600, font = 'system-ui, sans-serif' } = {}) {
-      ctx.fillStyle = color; ctx.font = `${weight} ${size}px ${font}`;
-      ctx.textAlign = align; ctx.textBaseline = baseline; ctx.fillText(String(str), x, y);
-    },
-    line(x1, y1, x2, y2, color, width = 2) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); },
-  };
-  try {
-    def.draw.call({ state: v }, ctx, R);
-  } catch {
-    R.clear('#0b0817');
-    R.text(id, logicalW / 2, logicalH / 2, { size: 32, color: '#d6d0f0', align: 'center', weight: 900 });
-  }
-  ctx.restore();
-}
