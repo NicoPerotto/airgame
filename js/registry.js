@@ -33,6 +33,14 @@ export const GAME_LIST = [
   { id: 'simon', name: 'Simon Dice', blurb: 'Repetí la secuencia: A rosa, B amarillo, arriba azul, abajo verde.', minPlayers: 1, maxPlayers: 4 },
   { id: 'pato', name: 'Pato, Pato, Ganso', blurb: 'Cuando digan tu nombre ¡GANSO!, tocá A antes de que se acabe el tiempo.', minPlayers: 3, maxPlayers: 4 },
   { id: 'saltarin', name: 'Saltarín', blurb: 'Corré y saltá para juntar monedas en 60 segundos. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
+  { id: 'tresenraya', name: 'Tres en Raya', blurb: 'Turnos: poné tu marca en tres casillas en línea. 2 jugadores.', minPlayers: 2, maxPlayers: 2 },
+  { id: 'apila', name: 'Apilá', blurb: 'Duelo: completá filas con dominós y piezas en ángulo. 2 jugadores.', minPlayers: 2, maxPlayers: 2 },
+  { id: 'memoria', name: 'Memoria de Cartas', blurb: 'Dá vuelta dos cartas por turno y encontrá los pares. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
+  { id: 'punteria', name: 'Puntería Relámpago', blurb: 'Cada uno en su cuadrante: apuntá y disparale a los blancos. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
+  { id: 'ritmo', name: 'Ritmo', blurb: 'Notas que caen por cuatro carriles: pulsá justo al llegar a la línea. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
+  { id: 'bomba', name: 'Bomba Caliente', blurb: 'Pasá la bomba con A antes de que explote en tus manos. 2-4 jugadores.', minPlayers: 2, maxPlayers: 4 },
+  { id: 'laberinto', name: 'Laberinto Cooperativo', blurb: 'Llegá todos juntos a la salida antes de que se acabe el tiempo. 2-4 jugadores.', minPlayers: 2, maxPlayers: 4 },
+  { id: 'asteroides', name: 'Asteroides Cooperativo', blurb: 'Naves juntas contra la lluvia de asteroides. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
 ];
 
 const LOADERS = {
@@ -52,6 +60,14 @@ const LOADERS = {
   simon: () => import('./games/simon.js').then((m) => m.simon),
   pato: () => import('./games/pato.js').then((m) => m.pato),
   saltarin: () => import('./games/saltarin.js').then((m) => m.saltarin),
+  tresenraya: () => import('./games/tresenraya.js').then((m) => m.tresenraya),
+  apila: () => import('./games/apila.js').then((m) => m.apila),
+  memoria: () => import('./games/memoria.js').then((m) => m.memoria),
+  punteria: () => import('./games/punteria.js').then((m) => m.punteria),
+  ritmo: () => import('./games/ritmo.js').then((m) => m.ritmo),
+  bomba: () => import('./games/bomba.js').then((m) => m.bomba),
+  laberinto: () => import('./games/laberinto.js').then((m) => m.laberinto),
+  asteroides: () => import('./games/asteroides.js').then((m) => m.asteroides),
 };
 
 /* ---------------- Categorías y capturas ---------------- */
@@ -66,6 +82,9 @@ const CATEGORY_OF = {
   pong: 'duelos', bomberman: 'duelos', tanks: 'duelos', tiro: 'duelos', tortugas: 'duelos', voleibol: 'duelos',
   reflejos: 'reflejos', simon: 'reflejos', pato: 'reflejos', gusanos: 'reflejos', esquiva: 'reflejos',
   sillas: 'todos', prisionero: 'todos', hill: 'todos', baliza: 'todos', saltarin: 'todos',
+  tresenraya: 'duelos', apila: 'duelos',
+  memoria: 'reflejos', punteria: 'reflejos', ritmo: 'reflejos',
+  bomba: 'todos', laberinto: 'todos', asteroides: 'todos',
 };
 
 export function categoryOf(id) { return CATEGORY_OF[id] || 'todos'; }

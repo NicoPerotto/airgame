@@ -37,6 +37,7 @@ try {
       }
       window.__host.state.game = def;
       window.__host.renderGame();
+      document.querySelector('#host-app').dataset.mode = 'play';
     }, id);
     await page.locator('#game-canvas').screenshot({ path: path.join(OUT, `${id}.jpg`), type: 'jpeg', quality: 82 });
     console.log('captura', id);

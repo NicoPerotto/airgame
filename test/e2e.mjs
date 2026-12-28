@@ -37,7 +37,7 @@ try {
   const code = await host.page.evaluate(() => window.__airgameHost.roomCode);
   check('la pantalla abre una sala con codigo de 6 caracteres', /^[A-Z2-9]{6}$/.test(code), code);
   check('la tarjeta de sala muestra el codigo con guion', (await host.page.textContent('.room-code')).includes('-'));
-  check('el selector trae los 16 juegos', (await host.page.locator('#game-select option').count()) === 16);
+  check('el selector trae los 24 juegos', (await host.page.locator('#game-select option').count()) === 24);
 
   /* ---------- Mando 1 entra con el codigo ---------- */
   const c1 = await newPage();
@@ -59,7 +59,7 @@ try {
   check('el segundo mando recibe P2', await host.page.evaluate(() => window.__airgameHost.players.get('P2')?.name === 'Beto'));
 
   /* ---------- Juego: los 15 arrancan ---------- */
-  // Con 2 mandos arrancan los 16 juegos salvo "pato", que pide 3 (minPlayers 3):
+  // Con 2 mandos arrancan los 24 juegos salvo "pato", que pide 3 (minPlayers 3):
   // ese debe negarse a arrancar y avisar, no quedar corriendo.
   const ids = await host.page.$$eval('#game-select option', (opts) => opts.map((o) => o.value));
   let ok14 = 0;
