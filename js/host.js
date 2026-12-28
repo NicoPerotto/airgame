@@ -51,6 +51,7 @@ init();
 function init() {
   bindUI();
   renderCatalog();
+  setMode('browse');
   bindKeyboard();
   selectGame(state.gameId);
   ensureLocalPlayers(Number($('#local-players').value) || 0);
@@ -88,6 +89,10 @@ function bindUI() {
   });
   $('#btn-start').addEventListener('click', () => startGame());
   $('#btn-pause').addEventListener('click', () => togglePause());
+  $('#btn-hero-play').addEventListener('click', () => playSelected());
+  $('#btn-exit').addEventListener('click', () => exitToCatalog());
+  $('#btn-fullscreen-host').addEventListener('click', () => toggleHostFullscreen());
+  document.addEventListener('fullscreenchange', updateHostFullscreenButton);
 }
 
 // Cambia el juego seleccionado. El código del juego se descarga recién acá (carga bajo demanda).
@@ -146,12 +151,12 @@ async function startGame() {
   const connected = connectedSlots();
   if (connected.length < min) {
     setStatus(`Faltan jugadores: ${meta.name} necesita al menos ${min}. Escaneá el QR con otro celular o activá teclado en Opciones.`, true);
-    return;
+    return false;
   }
 
   setStatus(`Cargando ${meta.name}...`);
   const def = await loadGameModule(state.gameId);
-  if (state.gameId !== def.id) return; // cambió de juego mientras se descargaba
+  if (state.gameId !== def.id) return false; // cambió de juego mientras se descargaba
 
   state.game = def;
   def.activeSlots = connected;
@@ -169,6 +174,7 @@ async function startGame() {
   loop.start();
   renderLobby();
   setStatus(`Jugando ${def.name}.`);
+  return true;
 }
 
 function togglePause() {
@@ -606,9 +612,80 @@ function markCatalogSelection() {
     btn.classList.toggle('selected', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
+}
+
+/* ---------------- Modos: explorar / jugar ---------------- */
+
+// "browse": banner + catálogo. "play": el escenario ocupa todo y la barra muestra acciones de partida.
+function setMode(mode) {
+  const app = $('#host-app');
+  if (app) app.dataset.mode = mode;
+  const inPlay = mode === 'play';
+  for (const sel of ['#btn-exit', '#btn-start', '#btn-pause']) {
+    const el = $(sel);
+    if (el) el.hidden = !inPlay;
+  }
+  updateHostFullscreenButton();
+}
+
+async function playSelected() {
+  const ok = await startGame();
+  if (ok) setMode('play');
+}
+
+function exitToCatalog() {
+  if (loop) { loop.stop(); loop = null; }
+  state.running = false;
+  state.paused = false;
+  selectGame(state.gameId); // vuelve a la vista previa del juego, sin partida
+  setMode('browse');
+  renderLobby();
+  setStatus('Elegí otro juego o volvé a jugar.');
+}
+
+function toggleHostFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+
+function updateHostFullscreenButton() {
+  const btn = $('#btn-fullscreen-host');
+  if (!btn) return;
+  const inPlay = $('#host-app')?.dataset.mode === 'play';
+  btn.hidden = !(inPlay && document.fullscreenEnabled);
+  btn.textContent = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa';
+}
+
+/* ---------------- Banner del juego elegido ---------------- */
+
+function renderHero() {
   const meta = getGameMeta(state.gameId);
-  const cur = $('#catalog-current');
-  if (cur) cur.textContent = `${meta.name} · ${meta.blurb}`;
+  const img = $('#hero-img');
+  const src = imageOf(meta.id);
+  if (img && img.getAttribute('src') !== src) img.src = src;
+  const cat = GAME_CATEGORIES.find((c) => c.id === categoryOf(meta.id));
+  setText('#hero-cat', cat ? cat.name : '');
+  setText('#hero-title', meta.name);
+  setText('#hero-blurb', meta.blurb);
+  setText('#hero-players', playersLabel(meta));
+
+  const have = connectedSlots().length;
+  const missing = meta.minPlayers - have;
+  const ready = missing <= 0;
+  const readyEl = $('#hero-ready');
+  if (readyEl) {
+    readyEl.textContent = ready
+      ? `Listo: ${have} conectado${have === 1 ? '' : 's'}`
+      : `Faltan ${missing} jugador${missing === 1 ? '' : 'es'}: escaneá el QR`;
+    readyEl.className = 'hero-chip ' + (ready ? 'ok' : 'warn');
+  }
+  const play = $('#btn-hero-play');
+  if (play) play.disabled = !ready;
+}
+
+function setText(sel, value) {
+  const el = $(sel);
+  if (el) el.textContent = value;
 }
 
 /* ---------------- UI del lobby ---------------- */
@@ -616,6 +693,7 @@ function markCatalogSelection() {
 function renderLobby() {
   $('#game-select').value = state.gameId;
   markCatalogSelection();
+  renderHero();
   renderSlots();
 }
 

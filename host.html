@@ -11,7 +11,7 @@
 </head>
 <body>
 <div class="fx" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
-<div class="host-app">
+<div class="host-app" id="host-app" data-mode="browse">
   <header class="top">
     <div class="brand">
       <img src="mark.svg" alt="">
@@ -19,17 +19,32 @@
       <span class="brand-role">Host</span>
     </div>
     <div class="top-controls">
-      <label class="game-pick">
-        <span>Juego</span>
-        <select id="game-select"></select>
-      </label>
-      <button id="btn-start" class="primary">Iniciar / Reiniciar</button>
-      <button id="btn-pause" class="ghost">Pausa</button>
+      <div class="sr-only"><label>Juego <select id="game-select"></select></label></div>
+      <button id="btn-exit" class="ghost" hidden>← Catálogo</button>
+      <button id="btn-start" class="primary" hidden>Reiniciar</button>
+      <button id="btn-pause" class="ghost" hidden>Pausa</button>
+      <button id="btn-fullscreen-host" class="ghost" hidden>Pantalla completa</button>
     </div>
   </header>
 
   <main class="host-main">
     <div class="main-left">
+      <section class="hero" id="hero" aria-live="polite">
+        <div class="hero-art"><img id="hero-img" alt=""></div>
+        <div class="hero-body">
+          <span class="hero-kicker" id="hero-cat"></span>
+          <h1 class="hero-title U" id="hero-title"></h1>
+          <p class="hero-blurb" id="hero-blurb"></p>
+          <div class="hero-meta">
+            <span class="hero-chip" id="hero-players"></span>
+            <span class="hero-chip" id="hero-ready"></span>
+          </div>
+          <div class="hero-actions">
+            <button id="btn-hero-play" class="primary hero-play" type="button">Jugar</button>
+          </div>
+        </div>
+      </section>
+
       <section class="stage-panel">
         <div class="stage">
           <canvas id="game-canvas" width="960" height="540"></canvas>
