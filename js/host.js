@@ -62,7 +62,6 @@ function init() {
   openRoom();
   // Vigila a los mandos tambien en la lobby (durante la partida lo hace el bucle).
   setInterval(maybePingControllers, 1000);
-  setStatus('Listo. Escaneá el QR con el celular para sumarlo.');
 }
 
 function bindUI() {
@@ -243,9 +242,9 @@ async function openRoom(code = state.roomCode) {
     const cfg = loadIceConfig();
     const opened = await room.open({ code: code || makeRoomCode(), iceServers: buildIceServers(cfg) });
     state.roomCode = opened;
+    setRoomStatus('');
     renderRoomCard();
-    setRoomStatus('Sala lista. Escaneá el QR con el celular.');
-  } catch (err) {
+    } catch (err) {
     console.error(err);
     setRoomStatus('No se pudo abrir la sala: ' + (err?.message || err?.type || err), true);
   }
@@ -393,7 +392,6 @@ function renderRoomCard() {
         <span class="pair-state" id="room-status">${esc(state.roomStatus || '')}</span>
       </div>
       <div class="qr-shell"><canvas id="room-qr" class="pair-qr"></canvas></div>
-      <p class="pair-link">Código: <b>${code ? esc(formatRoomCode(code)) : '—'}</b> · <a id="room-link" href="#" target="_blank" rel="noopener"></a></p>
       <div class="pair-actions">
         <button class="ghost small" id="btn-copy-link">Copiar enlace</button>
         <button class="ghost small" id="btn-new-room">Nueva sala</button>
