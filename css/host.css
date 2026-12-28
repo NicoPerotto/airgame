@@ -726,3 +726,6 @@ select:disabled, input:disabled { opacity: 0.45; cursor: not-allowed; }
 .game-menu-form h2 { margin: 0 0 6px; font-size: 22px; }
 .game-menu-form .menu-item { width: 100%; padding: 14px 16px; font-size: 16px; }
 .menu-item.focus { background: rgba(255, 111, 181, 0.25); border-color: #ff6fb5; }
+
+/* Durante la partida la barra superior se oculta: el juego ocupa toda la pantalla */
+.host-app[data-mode="play"] .top { display: none; }

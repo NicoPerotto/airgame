@@ -95,6 +95,14 @@ function bindUI() {
     if (item) runMenuAction(item.dataset.menu);
     else if (e.target.id === 'game-menu') closeGameMenu(); // clic en el fondo
   });
+  // Con la barra oculta durante la partida, Escape abre el menú desde el teclado del host.
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Escape' || e.repeat || shouldIgnoreKey(e)) return;
+    if ($('#host-app')?.dataset.mode !== 'play') return;
+    e.preventDefault();
+    if (isGameMenuOpen()) closeGameMenu();
+    else openGameMenu();
+  });
   document.addEventListener('fullscreenchange', updateHostFullscreenButton);
 
   // Delegación: #pairing y #slots-grid se reescriben con innerHTML, el contenedor no.
