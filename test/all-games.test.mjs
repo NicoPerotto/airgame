@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GAME_LIST, getGameMeta, loadGameModule as getGame } from '../js/registry.js';
+import { GAME_LIST, GAME_CATEGORIES, categoryOf, imageOf, getGameMeta, loadGameModule as getGame } from '../js/registry.js';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const NEW_IDS = [
   'reflejos', 'tortugas', 'sillas', 'tiro', 'voleibol',
@@ -184,6 +189,14 @@ test('Saltarín: junta monedas, termina con ganador y reinicia con START', async
   assert.ok(g.state.players.P1.score + g.state.players.P2.score > 0, 'nadie junto monedas');
   g.update({ dt: 1 / 60, tick: t++, inputs: { P1: { start: true }, P2: {} }, emit: () => {} });
   assert.equal(g.state.mode, 'countdown');
+});
+
+test('cada juego tiene categoría válida y captura en img/games (catálogo)', () => {
+  const cats = new Set(GAME_CATEGORIES.map((c) => c.id));
+  for (const meta of GAME_LIST) {
+    assert.ok(cats.has(categoryOf(meta.id)), `${meta.id} sin categoría válida`);
+    assert.ok(existsSync(path.join(ROOT, imageOf(meta.id))), `falta la captura de ${meta.id} (npm run screens)`);
+  }
 });
 
 test('getGameMeta devuelve metadatos sin cargar el juego', () => {

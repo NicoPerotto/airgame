@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
@@ -21,11 +21,7 @@
     <div class="top-controls">
       <label class="game-pick">
         <span>Juego</span>
-        <select id="game-select">
-          <option value="pong">Pong (2)</option>
-          <option value="bomberman">Bomber Arena (2-4)</option>
-          <option value="tanks">Duelo de Tanques (2-4)</option>
-        </select>
+        <select id="game-select"></select>
       </label>
       <button id="btn-start" class="primary">Iniciar / Reiniciar</button>
       <button id="btn-pause" class="ghost">Pausa</button>
@@ -33,26 +29,36 @@
   </header>
 
   <main class="host-main">
-    <section class="stage-panel">
-      <div class="stage">
-        <canvas id="game-canvas" width="960" height="540"></canvas>
-      </div>
-    </section>
+    <div class="main-left">
+      <section class="stage-panel">
+        <div class="stage">
+          <canvas id="game-canvas" width="960" height="540"></canvas>
+        </div>
+      </section>
+
+      <section class="catalog" aria-label="Elegir juego">
+        <div class="catalog-head">
+          <h2>Elegí un juego</h2>
+          <span id="catalog-current"></span>
+        </div>
+        <div id="catalog" class="catalog-rows"></div>
+      </section>
+    </div>
 
     <aside class="side">
+      <section class="panel pairing-panel">
+        <div class="panel-head">
+          <h2>Sumar mandos</h2>
+        </div>
+        <div id="pairing" class="pairing"></div>
+      </section>
+
       <section class="panel slots-panel">
         <div class="panel-head">
           <h2>Jugadores</h2>
           <span id="status" class="status ok">Listo.</span>
         </div>
         <div id="slots-grid" class="slots"></div>
-      </section>
-
-      <section class="panel pairing-panel">
-        <div class="panel-head">
-          <h2>Sumar mandos</h2>
-        </div>
-        <div id="pairing" class="pairing"></div>
       </section>
 
       <details class="panel options" id="options">

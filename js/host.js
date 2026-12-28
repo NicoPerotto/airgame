@@ -1,7 +1,7 @@
 import { createLoop, sanitizeInput } from './core.js';
 import { HostRoom, makeRoomCode, formatRoomCode } from './net/room.js';
 import { renderQrToCanvas } from './net/qr.js';
-import { GAME_LIST, getGameMeta, loadGameModule } from './registry.js';
+import { GAME_LIST, GAME_CATEGORIES, categoryOf, imageOf, getGameMeta, loadGameModule } from './registry.js';
 import { loadIceConfig, saveIceConfig, buildIceServers, validateIceConfig } from './net/ice-config.js';
 
 const $ = (s) => document.querySelector(s);
@@ -50,6 +50,7 @@ init();
 
 function init() {
   bindUI();
+  renderCatalog();
   bindKeyboard();
   selectGame(state.gameId);
   ensureLocalPlayers(Number($('#local-players').value) || 0);
@@ -567,10 +568,54 @@ function submitInput(slot, input) {
   return true;
 }
 
+/* ---------------- Catálogo de juegos (estilo streaming) ---------------- */
+
+function renderCatalog() {
+  const box = $('#catalog');
+  if (!box) return;
+  box.innerHTML = GAME_CATEGORIES.map((cat) => {
+    const games = GAME_LIST.filter((g) => categoryOf(g.id) === cat.id);
+    if (!games.length) return '';
+    const cards = games.map((g) => `
+      <button type="button" class="game-card" data-id="${esc(g.id)}" aria-label="${esc(g.name)}">
+        <img src="${esc(imageOf(g.id))}" alt="" loading="lazy">
+        <span class="game-card-meta"><b>${esc(g.name)}</b><span>${esc(playersLabel(g))}</span></span>
+      </button>`).join('');
+    return `<div class="catalog-row"><h3>${esc(cat.name)}</h3><div class="catalog-track">${cards}</div></div>`;
+  }).join('');
+  box.querySelectorAll('.game-card').forEach((btn) => {
+    btn.addEventListener('click', () => chooseGame(btn.dataset.id));
+  });
+  markCatalogSelection();
+}
+
+function playersLabel(g) {
+  return g.minPlayers === g.maxPlayers ? `${g.minPlayers} jugadores` : `${g.minPlayers}-${g.maxPlayers} jugadores`;
+}
+
+function chooseGame(id) {
+  if (id === state.gameId && state.game) return;
+  state.gameId = id;
+  selectGame(id);
+  renderLobby();
+}
+
+function markCatalogSelection() {
+  document.querySelectorAll('.game-card').forEach((btn) => {
+    const on = btn.dataset.id === state.gameId;
+    btn.classList.toggle('selected', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const meta = getGameMeta(state.gameId);
+  const cur = $('#catalog-current');
+  if (cur) cur.textContent = `${meta.name} · ${meta.blurb}`;
+}
+
 /* ---------------- UI del lobby ---------------- */
 
 function renderLobby() {
   $('#game-select').value = state.gameId;
+  markCatalogSelection();
   renderSlots();
 }
 

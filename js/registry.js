@@ -54,6 +54,25 @@ const LOADERS = {
   saltarin: () => import('./games/saltarin.js').then((m) => m.saltarin),
 };
 
+/* ---------------- Categorías y capturas ---------------- */
+
+export const GAME_CATEGORIES = [
+  { id: 'duelos', name: 'Duelos' },
+  { id: 'reflejos', name: 'Reflejos y ritmo' },
+  { id: 'todos', name: 'Todos juntos' },
+];
+
+const CATEGORY_OF = {
+  pong: 'duelos', bomberman: 'duelos', tanks: 'duelos', tiro: 'duelos', tortugas: 'duelos', voleibol: 'duelos',
+  reflejos: 'reflejos', simon: 'reflejos', pato: 'reflejos', gusanos: 'reflejos', esquiva: 'reflejos',
+  sillas: 'todos', prisionero: 'todos', hill: 'todos', baliza: 'todos', saltarin: 'todos',
+};
+
+export function categoryOf(id) { return CATEGORY_OF[id] || 'todos'; }
+
+/** Captura del juego (la genera tools/make-screens.mjs). */
+export function imageOf(id) { return `img/games/${id}.jpg`; }
+
 const loaded = new Map();
 
 /** Metadatos de un juego (sin cargar su código). Si el id no existe, devuelve el primero. */
