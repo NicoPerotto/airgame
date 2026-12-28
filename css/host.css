@@ -651,3 +651,49 @@ select:disabled, input:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---------------- Jugadores locales (mando local) ---------------- */
+.slot { position: relative; }
+.slot:has(.slot-remove) { padding-right: 36px; }
+.slot-remove {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffd1e4;
+  font: 800 16px/1 Nunito, sans-serif;
+  cursor: pointer;
+  padding: 0;
+}
+.slot-remove:hover { background: rgba(255, 111, 181, 0.2); }
+.local-add { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; }
+.local-menu {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: #150f30;
+  box-shadow: var(--shadow);
+}
+.local-menu[hidden] { display: none; }
+.menu-item {
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: 800 13px/1.2 Nunito, sans-serif;
+  cursor: pointer;
+}
+.menu-item:hover:not(:disabled) { background: rgba(255, 111, 181, 0.18); }
+.menu-item:disabled { opacity: 0.45; cursor: not-allowed; }
+.menu-note { margin: 0; padding: 6px 4px; font: 700 12px/1.4 Nunito, sans-serif; color: #c9bcf7; }

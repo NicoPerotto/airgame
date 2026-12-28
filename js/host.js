@@ -54,7 +54,6 @@ function init() {
   setMode('browse');
   bindKeyboard();
   selectGame(state.gameId);
-  ensureLocalPlayers(Number($('#local-players').value) || 0);
   renderLobby();
   renderRoomCard();
   bindIcePanel();
@@ -82,16 +81,34 @@ function bindUI() {
     renderLobby();
     renderGame();
   });
-  $('#local-players').addEventListener('change', (e) => {
-    ensureLocalPlayers(Number(e.target.value) || 0);
-    renderLobby();
-  });
   $('#btn-start').addEventListener('click', () => startGame());
   $('#btn-pause').addEventListener('click', () => togglePause());
   $('#btn-hero-play').addEventListener('click', () => playSelected());
   $('#btn-exit').addEventListener('click', () => exitToCatalog());
   $('#btn-fullscreen-host').addEventListener('click', () => toggleHostFullscreen());
   document.addEventListener('fullscreenchange', updateHostFullscreenButton);
+
+  // Delegación: #pairing y #slots-grid se reescriben con innerHTML, el contenedor no.
+  $('#pairing').addEventListener('click', (e) => {
+    if (e.target.closest('#btn-local-add')) { toggleLocalMenu(); return; }
+    const item = e.target.closest('[data-add]');
+    if (!item || item.disabled || !canChangeLocalPlayers()) return;
+    const ok = item.dataset.add === 'keyboard'
+      ? addLocalPlayer('keyboard')
+      : addLocalPlayer('pad', Number(item.dataset.pad));
+    closeLocalMenu();
+    if (!ok) { setStatus('No hay lugar libre para otro jugador.', true); return; }
+    renderLobby();
+  });
+  $('#slots-grid').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-remove-slot]');
+    if (!btn || !canChangeLocalPlayers()) return;
+    removeLocalPlayer(btn.dataset.removeSlot);
+    renderLobby();
+  });
+  // El navegador avisa cuando se enchufa o saca un mando; refrescamos la lista de jugadores.
+  window.addEventListener('gamepadconnected', () => renderSlots());
+  window.addEventListener('gamepaddisconnected', () => renderSlots());
 }
 
 // Cambia el juego seleccionado. El código del juego se descarga recién acá (carga bajo demanda).
@@ -111,35 +128,112 @@ async function selectGame(id) {
   renderGame();
 }
 
-function ensureLocalPlayers(count) {
-  // Quita los jugadores locales sobrantes
-  for (const slot of SLOTS) {
-    const p = state.players.get(slot);
-    if (p && p.source === 'local' && slotIndex(slot) >= count) {
-      state.players.delete(slot);
-      state.inputs.delete(slot);
-    }
-  }
-  // Agrega los locales necesarios (solo P1/P2 tienen teclas asignadas)
-  for (let i = 0; i < Math.min(count, 2); i++) {
-    const slot = SLOTS[i];
-    if (!state.players.has(slot)) {
-      state.players.set(slot, {
-        slot,
-        playerId: `local-${slot}`,
-        name: `Local ${slot}`,
-        connected: true,
-        source: 'local',
-        rtt: null,
-      });
-      state.inputs.set(slot, emptyInput());
-    } else {
-      const p = state.players.get(slot);
-      if (p && p.source === 'local') p.connected = true;
-    }
-  }
+/* ---------------- Jugadores locales: teclado o joystick en esta PC ---------------- */
+
+// El teclado tiene teclas fijas solo para P1 y P2.
+const KEYBOARD_SLOTS = ['P1', 'P2'];
+const PAD_DEADZONE = 0.35;
+
+function freeSlot(candidates = SLOTS) {
+  return candidates.find((s) => !state.players.has(s)) || null;
+}
+
+function localPlayers() {
+  return SLOTS.map((s) => state.players.get(s)).filter((p) => p && p.source === 'local');
+}
+
+function padsInUse() {
+  return new Set(localPlayers().filter((p) => p.device === 'pad').map((p) => p.padIndex));
+}
+
+function connectedPads() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  return Array.from(pads).filter((p) => p && p.connected);
+}
+
+function addLocalPlayer(device, padIndex = null) {
+  const slot = freeSlot(device === 'keyboard' ? KEYBOARD_SLOTS : SLOTS);
+  if (!slot) return false;
+  state.players.set(slot, {
+    slot,
+    playerId: `local-${slot}`,
+    name: device === 'keyboard' ? `Teclado ${slot}` : `Joystick ${slot}`,
+    connected: true,
+    source: 'local',
+    device,
+    padIndex,
+    rtt: null,
+  });
+  state.inputs.set(slot, emptyInput());
+  return true;
+}
+
+function removeLocalPlayer(slot) {
+  const p = state.players.get(slot);
+  if (!p || p.source !== 'local') return;
+  state.players.delete(slot);
+  state.inputs.delete(slot);
+}
+
+function updateKeyboardHint() {
   const hint = $('#keyboard-hint');
-  if (hint) hint.hidden = count === 0;
+  if (hint) hint.hidden = !localPlayers().some((p) => p.device === 'keyboard');
+}
+
+// Los jugadores se cambian en la lobby; sumar uno a mitad de partida no lo conoce el juego.
+function canChangeLocalPlayers() {
+  if (state.running) {
+    setStatus('Los jugadores se cambian en la lobby, no durante la partida.', true);
+    return false;
+  }
+  return true;
+}
+
+function localMenuHtml() {
+  if (!freeSlot()) return '<p class="menu-note">Ya hay 4 jugadores.</p>';
+  const kbFree = !!freeSlot(KEYBOARD_SLOTS);
+  const used = padsInUse();
+  const pads = connectedPads().filter((p) => !used.has(p.index));
+  const padItems = pads.length
+    ? pads.map((p) => `<button type="button" class="menu-item" data-add="pad" data-pad="${p.index}">Joystick: ${esc(p.id.slice(0, 40))}</button>`).join('')
+    : '<p class="menu-note">No hay joystick nuevo. Apretá un botón del mando para que el navegador lo detecte.</p>';
+  return `
+    <button type="button" class="menu-item" data-add="keyboard" ${kbFree ? '' : 'disabled'}>Teclado (P1 o P2)</button>
+    ${padItems}`;
+}
+
+function toggleLocalMenu() {
+  const menu = $('#local-menu');
+  if (!menu) return;
+  menu.hidden = !menu.hidden;
+  if (!menu.hidden) menu.innerHTML = localMenuHtml();
+  $('#btn-local-add')?.setAttribute('aria-expanded', String(!menu.hidden));
+}
+
+function closeLocalMenu() {
+  const menu = $('#local-menu');
+  if (menu) menu.hidden = true;
+  $('#btn-local-add')?.setAttribute('aria-expanded', 'false');
+}
+
+// Lee un joystick (Gamepad API) con el mismo formato que el teclado.
+function readPadForSlot(index) {
+  const inp = emptyInput();
+  const pad = navigator.getGamepads ? navigator.getGamepads()[index] : null;
+  if (!pad || !pad.connected) return inp;
+  const b = (i) => !!(pad.buttons[i] && pad.buttons[i].pressed);
+  const x = pad.axes[0] || 0;
+  const y = pad.axes[1] || 0;
+  inp.axisX = Math.abs(x) < PAD_DEADZONE ? 0 : x;
+  inp.axisY = Math.abs(y) < PAD_DEADZONE ? 0 : y;
+  inp.left = b(14) || inp.axisX < 0;
+  inp.right = b(15) || inp.axisX > 0;
+  inp.up = b(12) || inp.axisY < 0;
+  inp.down = b(13) || inp.axisY > 0;
+  inp.actionA = b(0);
+  inp.actionB = b(1);
+  inp.start = b(9);
+  return inp;
 }
 
 function slotIndex(slot) { return SLOTS.indexOf(slot); }
@@ -149,7 +243,7 @@ async function startGame() {
   const min = meta.minPlayers || 1;
   const connected = connectedSlots();
   if (connected.length < min) {
-    setStatus(`Faltan jugadores: ${meta.name} necesita al menos ${min}. Escaneá el QR con otro celular o activá teclado en Opciones.`, true);
+    setStatus(`Faltan jugadores: ${meta.name} necesita al menos ${min}. Escaneá el QR con otro celular o sumá un mando local.`, true);
     return false;
   }
 
@@ -196,7 +290,7 @@ function step(dt) {
     const p = state.players.get(slot);
     if (!p || !p.connected) continue;
     if (p.source === 'local') {
-      inputsBySlot[slot] = readKeyboardForSlot(slot);
+      inputsBySlot[slot] = p.device === 'pad' ? readPadForSlot(p.padIndex) : readKeyboardForSlot(slot);
     } else {
       inputsBySlot[slot] = state.inputs.get(slot) || emptyInput();
     }
@@ -393,13 +487,13 @@ function renderRoomCard() {
       </div>
       <div class="qr-shell"><canvas id="room-qr" class="pair-qr"></canvas></div>
       <div class="pair-actions">
-        <button class="ghost small" id="btn-copy-link">Copiar enlace</button>
-        <button class="ghost small" id="btn-new-room">Nueva sala</button>
+        <div class="local-add">
+          <button type="button" class="ghost small" id="btn-local-add" aria-expanded="false" aria-controls="local-menu">Mando local</button>
+          <div class="local-menu" id="local-menu" hidden></div>
+        </div>
       </div>
       <p class="pair-msg" id="room-msg"></p>
     </div>`;
-  document.getElementById('btn-copy-link')?.addEventListener('click', copyRoomLink);
-  document.getElementById('btn-new-room')?.addEventListener('click', newRoom);
   drawRoomQr();
 }
 
@@ -422,22 +516,6 @@ function setRoomStatus(msg, isError = false) {
     el.textContent = msg;
     el.style.color = isError ? '#ff8a95' : '';
   }
-}
-
-async function copyRoomLink() {
-  if (!state.roomCode) return;
-  const msgEl = document.getElementById('room-msg');
-  try {
-    await navigator.clipboard.writeText(roomLink(state.roomCode));
-    if (msgEl) msgEl.textContent = 'Enlace copiado.';
-  } catch {
-    if (msgEl) { msgEl.textContent = 'No se pudo copiar. Escaneá el QR o escribí el código en el celular.'; msgEl.style.color = '#ff8a95'; }
-  }
-}
-
-function newRoom() {
-  state.slotByPid.clear();
-  openRoom(null);
 }
 
 /* ---------------- Render del juego ---------------- */
@@ -697,7 +775,10 @@ function renderLobby() {
 
 function slotSummary(p) {
   if (!p?.connected) return '—';
-  if (p.source === 'local') return 'teclado';
+  if (p.source === 'local') {
+    if (p.device === 'keyboard') return 'teclado';
+    return navigator.getGamepads?.()[p.padIndex]?.connected ? 'joystick' : 'joystick desconectado';
+  }
   const parts = [];
   if (p.rtt != null) parts.push(p.rtt + 'ms');
   if (p.route) parts.push(ROUTE_LABEL[p.route] || p.route);
@@ -717,8 +798,10 @@ function renderSlots() {
         <span class="slot-name">${slot}</span>
         <span class="slot-name2">${name}</span>
         <span class="slot-state">${detail}</span>
+        ${p && p.source === 'local' ? `<button type="button" class="slot-remove" data-remove-slot="${slot}" title="Quitar jugador" aria-label="Quitar ${slot}">×</button>` : ''}
       </div>`;
   }).join('');
+  updateKeyboardHint();
 }
 
 /* ---------------- Opciones de red ---------------- */
