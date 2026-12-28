@@ -40,7 +40,11 @@ if (params.has('debug')) window.__airgameHost = state;
 
 let loop = null;
 let selectToken = 0; // evita que una descarga vieja pise la elección nueva
-let navPrev = {}; // estado anterior del P1 para detectar pulsaciones nuevas en el catálogo
+let navPrev = {}; // estado anterior de la navegación para detectar pulsaciones nuevas
+let menuFocus = 0; // opción resaltada en el menú in-game
+let menuPausedGame = false; // true si el menú pausó la partida (y debe reanudarla al cerrar)
+const menuHeld = new Set(); // botones Menú que siguen apretados (evita abrir/cerrar en bucle)
+const NAV_KEYS = ['up', 'down', 'left', 'right', 'actionA', 'actionB', 'start']; // botones de navegación
 
 const room = new HostRoom({
   onClosed: (pid) => onControllerClosed(pid),
@@ -85,13 +89,11 @@ function bindUI() {
   });
   $('#btn-pause').addEventListener('click', () => togglePause());
   $('#btn-hero-play').addEventListener('click', () => playSelected());
-  $('#btn-menu').addEventListener('click', (e) => { e.stopPropagation(); toggleGameMenu(); });
-  $('#menu-catalog').addEventListener('click', () => { closeGameMenu(); exitToCatalog(); });
-  $('#menu-restart').addEventListener('click', () => { closeGameMenu(); startGame(); });
-  $('#menu-fullscreen').addEventListener('click', () => { closeGameMenu(); toggleHostFullscreen(); });
-  // Cualquier clic fuera del menú lo cierra.
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('.menu-anchor')) closeGameMenu();
+  $('#btn-menu').addEventListener('click', () => openGameMenu());
+  $('#game-menu').addEventListener('click', (e) => {
+    const item = e.target.closest('[data-menu]');
+    if (item) runMenuAction(item.dataset.menu);
+    else if (e.target.id === 'game-menu') closeGameMenu(); // clic en el fondo
   });
   document.addEventListener('fullscreenchange', updateHostFullscreenButton);
 
@@ -728,20 +730,75 @@ function exitToCatalog() {
   setStatus('Elegí otro juego o volvé a jugar.');
 }
 
-/* ---------------- Menú in-game ---------------- */
+/* ---------------- Menú in-game (formulario) ----------------
+   Se abre con el botón Menú de la barra o con el botón MENÚ del mando de celular. */
 
-function toggleGameMenu() {
+function isGameMenuOpen() {
   const menu = $('#game-menu');
-  if (!menu) return;
-  const open = menu.hidden;
-  menu.hidden = !open;
-  $('#btn-menu')?.setAttribute('aria-expanded', String(open));
+  return !!menu && !menu.hidden;
+}
+
+function menuItems() {
+  return Array.from(document.querySelectorAll('#game-menu [data-menu]'));
+}
+
+function paintMenuFocus() {
+  menuItems().forEach((el, i) => el.classList.toggle('focus', i === menuFocus));
+}
+
+function moveMenuFocus(delta) {
+  const n = menuItems().length;
+  if (!n) return;
+  menuFocus = (menuFocus + delta + n) % n;
+  paintMenuFocus();
+}
+
+function openGameMenu() {
+  const menu = $('#game-menu');
+  if (!menu || !menu.hidden) return;
+  if (state.running && !state.paused) { state.paused = true; menuPausedGame = true; }
+  menu.hidden = false;
+  $('#btn-menu')?.setAttribute('aria-expanded', 'true');
+  $('#btn-pause').textContent = state.paused ? 'Reanudar' : 'Pausa';
+  menuFocus = 0;
+  paintMenuFocus();
 }
 
 function closeGameMenu() {
   const menu = $('#game-menu');
-  if (menu) menu.hidden = true;
+  if (!menu || menu.hidden) return;
+  menu.hidden = true;
   $('#btn-menu')?.setAttribute('aria-expanded', 'false');
+  if (menuPausedGame) {
+    menuPausedGame = false;
+    if (state.running) state.paused = false;
+  }
+  $('#btn-pause').textContent = state.paused ? 'Reanudar' : 'Pausa';
+}
+
+function runMenuAction(action) {
+  if (action === 'resume') return closeGameMenu();
+  if (action === 'catalog') { closeGameMenu(); return exitToCatalog(); }
+  if (action === 'restart') { closeGameMenu(); return startGame(); }
+  if (action === 'fullscreen') { closeGameMenu(); return toggleHostFullscreen(); }
+}
+
+// Botón Menú del mando de celular (campo menu) o botón 8 de un joystick (Back/Select).
+function checkControllerMenu() {
+  const pressed = new Set();
+  for (const slot of SLOTS) {
+    const p = state.players.get(slot);
+    if (p && p.connected && p.source === 'remote' && state.inputs.get(slot)?.menu) pressed.add('slot:' + slot);
+  }
+  for (const pad of connectedPads()) {
+    if (pad.buttons[8]?.pressed) pressed.add('pad:' + pad.index);
+  }
+  const newPress = [...pressed].some((k) => !menuHeld.has(k));
+  menuHeld.clear();
+  for (const k of pressed) menuHeld.add(k);
+  if (!newPress) return;
+  if (isGameMenuOpen()) closeGameMenu();
+  else if ($('#host-app')?.dataset.mode === 'play') openGameMenu();
 }
 
 function toggleHostFullscreen() {
@@ -759,18 +816,17 @@ function updateHostFullscreenButton() {
 /* ---------------- Navegación del catálogo con P1 (teclado o joystick) ----------------
    Flechas / stick mueven entre juegos; A o Enter / Start juega el elegido. */
 
-function readP1() {
+// Entrada para navegar: teclado P1, joysticks conectados y mandos de celular.
+function readNavInput() {
   const kb = readKeyboardForSlot('P1');
-  const merged = { up: kb.up, down: kb.down, left: kb.left, right: kb.right, actionA: kb.actionA, start: kb.start };
-  for (const pad of connectedPads()) {
-    const p = readPadForSlot(pad.index);
-    merged.up = merged.up || p.up;
-    merged.down = merged.down || p.down;
-    merged.left = merged.left || p.left;
-    merged.right = merged.right || p.right;
-    merged.actionA = merged.actionA || p.actionA;
-    merged.start = merged.start || p.start;
+  const merged = {};
+  for (const k of NAV_KEYS) merged[k] = !!kb[k];
+  const sources = connectedPads().map((pad) => readPadForSlot(pad.index));
+  for (const slot of SLOTS) {
+    const p = state.players.get(slot);
+    if (p && p.connected && p.source === 'remote' && state.inputs.get(slot)) sources.push(state.inputs.get(slot));
   }
+  for (const src of sources) for (const k of NAV_KEYS) merged[k] = merged[k] || !!src[k];
   return merged;
 }
 
@@ -804,12 +860,22 @@ function moveCatalogFocus(dx, dy) {
 }
 
 function navTick() {
-  if ($('#host-app')?.dataset.mode !== 'browse') { navPrev = {}; return; }
-  const inp = readP1();
+  const inp = readNavInput();
   const prev = navPrev;
   navPrev = { ...inp };
   state.justPressed.clear();
   const rise = (k) => inp[k] && !prev[k]; // solo el momento en que se aprieta
+
+  // Con el menú abierto, la navegación recorre sus opciones.
+  if (isGameMenuOpen()) {
+    if (rise('up')) moveMenuFocus(-1);
+    else if (rise('down')) moveMenuFocus(1);
+    if (rise('actionA') || rise('start')) menuItems()[menuFocus]?.click();
+    else if (rise('actionB')) closeGameMenu();
+    return;
+  }
+
+  if ($('#host-app')?.dataset.mode !== 'browse') return;
   if (rise('left')) moveCatalogFocus(-1, 0);
   else if (rise('right')) moveCatalogFocus(1, 0);
   else if (rise('up')) moveCatalogFocus(0, -1);
@@ -819,6 +885,7 @@ function navTick() {
 
 function navLoop() {
   navTick();
+  checkControllerMenu();
   requestAnimationFrame(navLoop);
 }
 

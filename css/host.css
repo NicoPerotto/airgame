@@ -699,23 +699,30 @@ select:disabled, input:disabled { opacity: 0.45; cursor: not-allowed; }
 .menu-note { margin: 0; padding: 6px 4px; font: 700 12px/1.4 Nunito, sans-serif; color: #c9bcf7; }
 
 /* ---------------- Menú in-game y modo jugar a pantalla completa ---------------- */
-.menu-anchor { position: relative; }
-.game-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 40;
-  min-width: 230px;
+.host-app[data-mode="play"] .host-main { grid-template-columns: minmax(0, 1fr); }
+.host-app[data-mode="play"] .side { display: none; }
+/* Formulario del menú in-game (se abre con el botón Menú del mando o de la barra) */
+.game-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 3, 16, 0.72);
+  backdrop-filter: blur(6px);
+}
+.game-overlay[hidden] { display: none; }
+.game-menu-form {
+  width: min(380px, 90vw);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border-radius: 16px;
+  gap: 10px;
+  padding: 22px;
+  border-radius: 24px;
   border: 1px solid var(--line);
   background: #150f30;
   box-shadow: var(--shadow);
 }
-.game-menu[hidden] { display: none; }
-.game-menu .menu-item { width: 100%; }
-.host-app[data-mode="play"] .host-main { grid-template-columns: minmax(0, 1fr); }
-.host-app[data-mode="play"] .side { display: none; }
+.game-menu-form h2 { margin: 0 0 6px; font-size: 22px; }
+.game-menu-form .menu-item { width: 100%; padding: 14px 16px; font-size: 16px; }
+.menu-item.focus { background: rgba(255, 111, 181, 0.25); border-color: #ff6fb5; }

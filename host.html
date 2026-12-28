@@ -21,14 +21,7 @@
     <div class="top-controls">
       <div class="sr-only"><label>Juego <select id="game-select"></select></label></div>
       <button id="btn-pause" class="ghost" hidden>Pausa</button>
-      <div class="menu-anchor">
-        <button id="btn-menu" class="ghost" hidden aria-haspopup="true" aria-expanded="false" aria-controls="game-menu">Menú</button>
-        <div class="game-menu" id="game-menu" hidden>
-          <button type="button" class="menu-item" id="menu-catalog">Catálogo</button>
-          <button type="button" class="menu-item" id="menu-restart">Reiniciar</button>
-          <button type="button" class="menu-item" id="menu-fullscreen">Pantalla completa</button>
-        </div>
-      </div>
+      <button id="btn-menu" class="ghost" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="game-menu">Menú</button>
     </div>
   </header>
 
@@ -98,6 +91,15 @@
       </details>
     </aside>
   </main>
+</div>
+<div class="game-overlay" id="game-menu" hidden role="dialog" aria-modal="true" aria-labelledby="game-menu-title">
+  <form class="game-menu-form" id="game-menu-form" onsubmit="return false">
+    <h2 id="game-menu-title">Menú</h2>
+    <button type="button" class="menu-item" data-menu="resume">Seguir jugando</button>
+    <button type="button" class="menu-item" data-menu="catalog">Catálogo</button>
+    <button type="button" class="menu-item" data-menu="restart">Reiniciar</button>
+    <button type="button" class="menu-item" data-menu="fullscreen" id="menu-fullscreen">Pantalla completa</button>
+  </form>
 </div>
 <script src="vendor/peerjs.min.js"></script>
 <script type="module" src="js/host.js"></script>

@@ -98,7 +98,7 @@ export function sanitizeInput(input) {
   return {
     up: !!b.up, down: !!b.down, left: !!b.left, right: !!b.right,
     axisX: clamp(num(b.axisX), -1, 1), axisY: clamp(num(b.axisY), -1, 1),
-    actionA: !!b.actionA, actionB: !!b.actionB, start: !!b.start,
+    actionA: !!b.actionA, actionB: !!b.actionB, start: !!b.start, menu: !!b.menu,
     seq: Number.isFinite(Number(b.seq)) ? Number(b.seq) : 0,
     at: Number.isFinite(Number(b.at)) ? Number(b.at) : 0,
   };

@@ -13,7 +13,7 @@
  * El objeto devuelto tiene un hash/seq que el host puede usar para deduplicar y detectar
  * "sticky" (inputs que no se liberan). Los paquetes se envían en ráfagas con máximo ~60 Hz.
  */
-export const DEFAULT_BUTTONS = ['up', 'down', 'left', 'right', 'actionA', 'actionB', 'start'];
+export const DEFAULT_BUTTONS = ['up', 'down', 'left', 'right', 'actionA', 'actionB', 'start', 'menu'];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -61,6 +61,7 @@ export class InputLayer {
       axisX: round3(this.axisX), axisY: round3(this.axisY),
       actionA: !!this.buttons.actionA, actionB: !!this.buttons.actionB,
       start: !!this.buttons.start,
+      menu: !!this.buttons.menu,
       meta: { source: this._source(), ts: Date.now() }
     };
     // Combinación analógica + digital: el joystick manda sobre direcciones digitales si hay exceso
@@ -333,6 +334,6 @@ function defaultKeyMap() {
 const round3 = (v) => Math.round(v * 1000) / 1000;
 
 function sameButtons(a, b) {
-  return ['up','down','left','right','actionA','actionB','start']
+  return ['up','down','left','right','actionA','actionB','start','menu']
     .every((k) => !!a[k] === !!b[k]);
 }
