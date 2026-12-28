@@ -64,10 +64,10 @@ try {
   const ids = await host.page.$$eval('#game-select option', (opts) => opts.map((o) => o.value));
   let ok14 = 0;
   for (const id of ids) {
-    const started = await host.page.evaluate((gid) => {
+    const started = await host.page.evaluate(async (gid) => {
       const s = window.__airgameHost;
       s.gameId = gid;
-      window.__host.startGame();
+      await window.__host.startGame(); // carga bajo demanda: espera a que el juego esté listo
       return s.running && s.game?.id === gid;
     }, id);
     const expected = id !== 'pato';

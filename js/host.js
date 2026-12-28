@@ -1,7 +1,7 @@
 import { createLoop, sanitizeInput } from './core.js';
 import { HostRoom, makeRoomCode, formatRoomCode } from './net/room.js';
 import { renderQrToCanvas } from './net/qr.js';
-import { GAMES, getGame } from './registry.js';
+import { GAME_LIST, getGameMeta, loadGameModule } from './registry.js';
 import { loadIceConfig, saveIceConfig, buildIceServers, validateIceConfig } from './net/ice-config.js';
 
 const $ = (s) => document.querySelector(s);
@@ -39,6 +39,7 @@ const state = {
 if (params.has('debug')) window.__airgameHost = state;
 
 let loop = null;
+let selectToken = 0; // evita que una descarga vieja pise la elección nueva
 
 const room = new HostRoom({
   onClosed: (pid) => onControllerClosed(pid),
@@ -50,7 +51,7 @@ init();
 function init() {
   bindUI();
   bindKeyboard();
-  loadGame(state.gameId);
+  selectGame(state.gameId);
   ensureLocalPlayers(Number($('#local-players').value) || 0);
   renderLobby();
   renderRoomCard();
@@ -66,7 +67,7 @@ function bindUI() {
   const select = $('#game-select');
   if (select) {
     select.innerHTML = '';
-    for (const def of Object.values(GAMES)) {
+    for (const def of GAME_LIST) {
       const opt = document.createElement('option');
       opt.value = def.id;
       opt.textContent = `${def.name} (${def.minPlayers === def.maxPlayers ? def.minPlayers : `${def.minPlayers}-${def.maxPlayers}`})`;
@@ -76,7 +77,7 @@ function bindUI() {
   select.value = state.gameId;
   select.addEventListener('change', (e) => {
     state.gameId = e.target.value;
-    loadGame(state.gameId);
+    selectGame(state.gameId);
     renderLobby();
     renderGame();
   });
@@ -88,16 +89,21 @@ function bindUI() {
   $('#btn-pause').addEventListener('click', () => togglePause());
 }
 
-function loadGame(id) {
-  const def = getGame(id);
-  def.activeSlots = null;
-  state.game = def;
-  state.game.state = def.create();
-  state.tick = 0;
+// Cambia el juego seleccionado. El código del juego se descarga recién acá (carga bajo demanda).
+async function selectGame(id) {
+  const token = ++selectToken;
+  if (loop) { loop.stop(); loop = null; }
   state.running = false;
   state.paused = false;
-  if (loop) { loop.stop(); loop = null; }
+  state.game = null;
   $('#btn-pause').textContent = 'Pausa';
+  const def = await loadGameModule(id);
+  if (token !== selectToken) return; // el usuario ya eligió otro juego mientras se descargaba
+  def.activeSlots = null;
+  def.state = def.create();
+  state.game = def;
+  state.tick = 0;
+  renderGame();
 }
 
 function ensureLocalPlayers(count) {
@@ -133,14 +139,18 @@ function ensureLocalPlayers(count) {
 
 function slotIndex(slot) { return SLOTS.indexOf(slot); }
 
-function startGame() {
-  const def = getGame(state.gameId);
-  const min = def.minPlayers || 1;
+async function startGame() {
+  const meta = getGameMeta(state.gameId);
+  const min = meta.minPlayers || 1;
   const connected = connectedSlots();
   if (connected.length < min) {
-    setStatus(`Faltan jugadores: ${def.name} necesita al menos ${min}. Escaneá el QR con otro celular o activá teclado en Opciones.`, true);
+    setStatus(`Faltan jugadores: ${meta.name} necesita al menos ${min}. Escaneá el QR con otro celular o activá teclado en Opciones.`, true);
     return;
   }
+
+  setStatus(`Cargando ${meta.name}...`);
+  const def = await loadGameModule(state.gameId);
+  if (state.gameId !== def.id) return; // cambió de juego mientras se descargaba
 
   state.game = def;
   def.activeSlots = connected;

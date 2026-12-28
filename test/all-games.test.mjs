@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GAMES, getGame } from '../js/registry.js';
+import { GAME_LIST, getGameMeta, loadGameModule as getGame } from '../js/registry.js';
 
 const NEW_IDS = [
   'reflejos', 'tortugas', 'sillas', 'tiro', 'voleibol',
@@ -37,25 +37,26 @@ function run(game, slots, ticks, inputFor) {
   return { state: game.state, events, R };
 }
 
-test('los 12 juegos nuevos están registrados con metadatos válidos', () => {
-  for (const id of NEW_IDS) {
-    const g = GAMES[id];
-    assert.ok(g, `falta registrar ${id}`);
-    assert.equal(g.id, id);
-    assert.ok(g.name && g.blurb, `${id} sin nombre o descripción`);
-    assert.ok(g.minPlayers >= 1 && g.maxPlayers <= 4 && g.minPlayers <= g.maxPlayers);
+test('el catálogo tiene 16 juegos y cada uno carga con metadatos coherentes', async () => {
+  assert.equal(GAME_LIST.length, 16);
+  for (const meta of GAME_LIST) {
+    assert.ok(meta.name && meta.blurb, `${meta.id} sin nombre o descripción`);
+    assert.ok(meta.minPlayers >= 1 && meta.maxPlayers <= 4 && meta.minPlayers <= meta.maxPlayers);
+    const g = await getGame(meta.id);
+    assert.equal(g.id, meta.id);
+    assert.equal(g.minPlayers, meta.minPlayers, `${meta.id}: minPlayers no coincide con el catálogo`);
+    assert.equal(g.maxPlayers, meta.maxPlayers, `${meta.id}: maxPlayers no coincide con el catálogo`);
     assert.ok(g.seats.length === g.maxPlayers);
     assert.equal(typeof g.create, 'function');
     assert.equal(typeof g.update, 'function');
     assert.equal(typeof g.draw, 'function');
-    assert.equal(getGame(id), g);
+    assert.equal(await getGame(meta.id), g, 'la carga debe quedar en caché');
   }
-  assert.equal(Object.keys(GAMES).length, 16);
 });
 
-test('los 12 juegos simulan y dibujan sin errores con entradas variadas', () => {
+test('los 12 juegos nuevos simulan y dibujan sin errores con entradas variadas', async () => {
   for (const id of NEW_IDS) {
-    const g = getGame(id);
+    const g = await getGame(id);
     const slots = ['P1', 'P2', 'P3', 'P4'].slice(0, g.maxPlayers);
     const { state } = run(g, slots, 420, (slot, t) => ({
       axisX: Math.sin(t / 30 + slot.length) * 0.8,
@@ -74,8 +75,8 @@ test('los 12 juegos simulan y dibujan sin errores con entradas variadas', () => 
   }
 });
 
-test('Punto Relámpago: solo suma tras aparecer el objetivo y emite victoria', () => {
-  const g = getGame('reflejos');
+test('Punto Relámpago: solo suma tras aparecer el objetivo y emite victoria', async () => {
+  const g = await getGame('reflejos');
   g.activeSlots = ['P1', 'P2'];
   g.state = g.create();
   const emit = [];
@@ -98,8 +99,8 @@ test('Punto Relámpago: solo suma tras aparecer el objetivo y emite victoria', (
   assert.ok(emit.some((e) => e.t === 'win' && e.winner === 'P1'));
 });
 
-test('Pelea de Dedos: P1 gana tirando la cuerda y START reinicia', () => {
-  const g = getGame('tiro');
+test('Pelea de Dedos: P1 gana tirando la cuerda y START reinicia', async () => {
+  const g = await getGame('tiro');
   g.activeSlots = ['P1', 'P2'];
   g.state = g.create();
   const emit = [];
@@ -115,8 +116,8 @@ test('Pelea de Dedos: P1 gana tirando la cuerda y START reinicia', () => {
   assert.equal(g.state.winner, null);
 });
 
-test('King of the Hill y Aplastar Gusanos: respetan zonas y suman puntos', () => {
-  const hill = getGame('hill');
+test('King of the Hill y Aplastar Gusanos: respetan zonas y suman puntos', async () => {
+  const hill = await getGame('hill');
   hill.activeSlots = ['P1', 'P2'];
   hill.state = hill.create();
   hill.state.pos.P1 = { x: 480, y: 270 }; // dentro de la colina
@@ -126,7 +127,7 @@ test('King of the Hill y Aplastar Gusanos: respetan zonas y suman puntos', () =>
   }
   assert.ok(hill.state.score.P1 > 0 && hill.state.score.P2 === 0);
 
-  const gus = getGame('gusanos');
+  const gus = await getGame('gusanos');
   gus.activeSlots = ['P1', 'P2'];
   gus.state = gus.create();
   gus.state.mode = 'play';
@@ -137,8 +138,8 @@ test('King of the Hill y Aplastar Gusanos: respetan zonas y suman puntos', () =>
   assert.equal(gus.state.score.P2, 0);
 });
 
-test('Simon Dice y Pato Pato Ganso: progresan con la entrada correcta', () => {
-  const simon = getGame('simon');
+test('Simon Dice y Pato Pato Ganso: progresan con la entrada correcta', async () => {
+  const simon = await getGame('simon');
   const slots = ['P1', 'P2', 'P3'];
   simon.activeSlots = slots;
   simon.state = simon.create();
@@ -153,7 +154,7 @@ test('Simon Dice y Pato Pato Ganso: progresan con la entrada correcta', () => {
   assert.equal(simon.state.progress.P1, 1);
   assert.equal(simon.state.mode, 'show'); // completó la secuencia y pasó a la siguiente ronda
 
-  const pato = getGame('pato');
+  const pato = await getGame('pato');
   pato.activeSlots = slots;
   pato.state = pato.create();
   t = 0;
@@ -166,8 +167,8 @@ test('Simon Dice y Pato Pato Ganso: progresan con la entrada correcta', () => {
   assert.equal(pato.state.score[goose], 1);
 });
 
-test('Saltarín: junta monedas, termina con ganador y reinicia con START', () => {
-  const g = getGame('saltarin');
+test('Saltarín: junta monedas, termina con ganador y reinicia con START', async () => {
+  const g = await getGame('saltarin');
   g.activeSlots = ['P1', 'P2'];
   g.state = g.create();
   const events = [];
@@ -183,4 +184,9 @@ test('Saltarín: junta monedas, termina con ganador y reinicia con START', () =>
   assert.ok(g.state.players.P1.score + g.state.players.P2.score > 0, 'nadie junto monedas');
   g.update({ dt: 1 / 60, tick: t++, inputs: { P1: { start: true }, P2: {} }, emit: () => {} });
   assert.equal(g.state.mode, 'countdown');
+});
+
+test('getGameMeta devuelve metadatos sin cargar el juego', () => {
+  assert.equal(getGameMeta('pong').name, 'Pong');
+  assert.equal(getGameMeta('no-existe').id, GAME_LIST[0].id);
 });

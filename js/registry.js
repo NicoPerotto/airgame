@@ -1,39 +1,78 @@
 /**
- * Agregador de juegos + snapshot con metadatos de presentacion.
+ * Catálogo de juegos + carga bajo demanda.
  *
- * Cada juego exporta: create(), update(ctx), draw(R), id, name, minPlayers, maxPlayers, seats,
- * y opcionalmente width/height (logicos) para escalar en el mando.
+ * - GAME_LIST: metadatos de presentación (nombre, descripción, cantidad de jugadores).
+ *   Se listan sin descargar el código de ningún juego.
+ * - loadGameModule(id): baja el módulo del juego recién cuando se elige o se juega.
+ *   Queda en caché: la segunda vez es instantánea.
+ *
+ * Para sumar un juego grande (por ejemplo, uno de miles de KB): agregar una entrada en GAME_LIST
+ * y su import() en LOADERS. Nada más se descarga hasta que alguien lo elige.
+ *
+ * Cada juego exporta: create(), update(ctx), draw(ctx, R), reset(), id, name, minPlayers,
+ * maxPlayers, seats, y opcionalmente width/height (logicos) para escalar en el mando.
  *
  * Snapshot: { t:'state', tick, v:{ game, logical:{w,h}, <state del juego> } }
  * El mando solo proyecta; el host es la autoridad.
  */
-import { pong } from './games/pong.js';
-import { bomberman } from './games/bomberman.js';
-import { tanks } from './games/tanks.js';
-import { reflejos } from './games/reflejos.js';
-import { tortugas } from './games/tortugas.js';
-import { sillas } from './games/sillas.js';
-import { tiro } from './games/tiro.js';
-import { voleibol } from './games/voleibol.js';
-import { baliza } from './games/baliza.js';
-import { esquiva } from './games/esquiva.js';
-import { prisionero } from './games/prisionero.js';
-import { hill } from './games/hill.js';
-import { gusanos } from './games/gusanos.js';
-import { simon } from './games/simon.js';
-import { pato } from './games/pato.js';
-import { saltarin } from './games/saltarin.js';
 
-export const GAMES = {
-  pong, bomberman, tanks,
-  reflejos, tortugas, sillas,
-  tiro, voleibol,
-  baliza, esquiva, prisionero,
-  hill, gusanos,
-  simon, pato, saltarin,
+export const GAME_LIST = [
+  { id: 'pong', name: 'Pong', blurb: 'Clasico: dos paletas, una bola. 2 jugadores.', minPlayers: 2, maxPlayers: 2 },
+  { id: 'bomberman', name: 'Bomber Arena', blurb: 'Bombas, bloques destructibles y ultima persona en pie. 2-4 jugadores.', minPlayers: 2, maxPlayers: 4 },
+  { id: 'tanks', name: 'Duelo de Tanques', blurb: 'Tanques, balas y obstáculos. 2-4 jugadores, último en pie.', minPlayers: 2, maxPlayers: 4 },
+  { id: 'reflejos', name: 'Punto Relámpago', blurb: 'Tocá A apenas aparezca el punto. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
+  { id: 'tortugas', name: 'Carrera de Tortugas', blurb: 'Mantené A o B para avanzar, soltá para frenar. 2-4 jugadores.', minPlayers: 2, maxPlayers: 4 },
+  { id: 'sillas', name: 'Sillas Musicales', blurb: 'Bailá con la música y quedate quieto cuando pare. 2-4 jugadores.', minPlayers: 2, maxPlayers: 4 },
+  { id: 'tiro', name: 'Pelea de Dedos', blurb: 'Apretá A rápido para tirar la cuerda a tu lado. 2 jugadores.', minPlayers: 2, maxPlayers: 2 },
+  { id: 'voleibol', name: 'Voleibol de Cabezas', blurb: 'Mové tu cabeza y saltá con A para pasar la pelota. 2-4 jugadores.', minPlayers: 2, maxPlayers: 4 },
+  { id: 'baliza', name: 'Supervivencia de la Baliza', blurb: 'Quedate dentro del círculo que se encoge. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
+  { id: 'esquiva', name: 'Carrera de Obstáculos', blurb: 'Esquivá los bloques que caen con el joystick. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
+  { id: 'prisionero', name: 'Balón Prisionero', blurb: 'Esquivá las pelotas: 3 impactos y quedás afuera. 2-4 jugadores.', minPlayers: 2, maxPlayers: 4 },
+  { id: 'hill', name: 'King of the Hill', blurb: 'Quedate en la zona dorada y empujá a los demás. 2-4 jugadores.', minPlayers: 2, maxPlayers: 4 },
+  { id: 'gusanos', name: 'Aplastar Gusanos', blurb: 'Aplastá los gusanos de tu zona antes de que se escapen. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
+  { id: 'simon', name: 'Simon Dice', blurb: 'Repetí la secuencia: A rosa, B amarillo, arriba azul, abajo verde.', minPlayers: 1, maxPlayers: 4 },
+  { id: 'pato', name: 'Pato, Pato, Ganso', blurb: 'Cuando digan tu nombre ¡GANSO!, tocá A antes de que se acabe el tiempo.', minPlayers: 3, maxPlayers: 4 },
+  { id: 'saltarin', name: 'Saltarín', blurb: 'Corré y saltá para juntar monedas en 60 segundos. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
+];
+
+const LOADERS = {
+  pong: () => import('./games/pong.js').then((m) => m.pong),
+  bomberman: () => import('./games/bomberman.js').then((m) => m.bomberman),
+  tanks: () => import('./games/tanks.js').then((m) => m.tanks),
+  reflejos: () => import('./games/reflejos.js').then((m) => m.reflejos),
+  tortugas: () => import('./games/tortugas.js').then((m) => m.tortugas),
+  sillas: () => import('./games/sillas.js').then((m) => m.sillas),
+  tiro: () => import('./games/tiro.js').then((m) => m.tiro),
+  voleibol: () => import('./games/voleibol.js').then((m) => m.voleibol),
+  baliza: () => import('./games/baliza.js').then((m) => m.baliza),
+  esquiva: () => import('./games/esquiva.js').then((m) => m.esquiva),
+  prisionero: () => import('./games/prisionero.js').then((m) => m.prisionero),
+  hill: () => import('./games/hill.js').then((m) => m.hill),
+  gusanos: () => import('./games/gusanos.js').then((m) => m.gusanos),
+  simon: () => import('./games/simon.js').then((m) => m.simon),
+  pato: () => import('./games/pato.js').then((m) => m.pato),
+  saltarin: () => import('./games/saltarin.js').then((m) => m.saltarin),
 };
 
-export function getGame(id) { return GAMES[id] || pong; }
+const loaded = new Map();
+
+/** Metadatos de un juego (sin cargar su código). Si el id no existe, devuelve el primero. */
+export function getGameMeta(id) {
+  return GAME_LIST.find((g) => g.id === id) || GAME_LIST[0];
+}
+
+/** Carga el módulo del juego la primera vez; después devuelve el mismo objeto desde caché. */
+export function loadGameModule(id) {
+  const key = LOADERS[id] ? id : GAME_LIST[0].id;
+  if (!loaded.has(key)) {
+    const p = LOADERS[key]().catch((err) => {
+      loaded.delete(key); // permite reintentar si falló la descarga
+      throw err;
+    });
+    loaded.set(key, p);
+  }
+  return loaded.get(key);
+}
 
 export function makeSnapshot(game, state, tick) {
   return {
