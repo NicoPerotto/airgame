@@ -40,6 +40,7 @@ if (params.has('debug')) window.__airgameHost = state;
 
 let loop = null;
 let selectToken = 0; // evita que una descarga vieja pise la elección nueva
+let navPrev = {}; // estado anterior del P1 para detectar pulsaciones nuevas en el catálogo
 
 const room = new HostRoom({
   onClosed: (pid) => onControllerClosed(pid),
@@ -53,6 +54,7 @@ function init() {
   renderCatalog();
   setMode('browse');
   bindKeyboard();
+  navLoop();
   selectGame(state.gameId);
   renderLobby();
   renderRoomCard();
@@ -81,11 +83,16 @@ function bindUI() {
     renderLobby();
     renderGame();
   });
-  $('#btn-start').addEventListener('click', () => startGame());
   $('#btn-pause').addEventListener('click', () => togglePause());
   $('#btn-hero-play').addEventListener('click', () => playSelected());
-  $('#btn-exit').addEventListener('click', () => exitToCatalog());
-  $('#btn-fullscreen-host').addEventListener('click', () => toggleHostFullscreen());
+  $('#btn-menu').addEventListener('click', (e) => { e.stopPropagation(); toggleGameMenu(); });
+  $('#menu-catalog').addEventListener('click', () => { closeGameMenu(); exitToCatalog(); });
+  $('#menu-restart').addEventListener('click', () => { closeGameMenu(); startGame(); });
+  $('#menu-fullscreen').addEventListener('click', () => { closeGameMenu(); toggleHostFullscreen(); });
+  // Cualquier clic fuera del menú lo cierra.
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.menu-anchor')) closeGameMenu();
+  });
   document.addEventListener('fullscreenchange', updateHostFullscreenButton);
 
   // Delegación: #pairing y #slots-grid se reescriben con innerHTML, el contenedor no.
@@ -697,10 +704,11 @@ function setMode(mode) {
   const app = $('#host-app');
   if (app) app.dataset.mode = mode;
   const inPlay = mode === 'play';
-  for (const sel of ['#btn-exit', '#btn-start', '#btn-pause']) {
+  for (const sel of ['#btn-pause', '#btn-menu']) {
     const el = $(sel);
     if (el) el.hidden = !inPlay;
   }
+  closeGameMenu();
   updateHostFullscreenButton();
 }
 
@@ -713,10 +721,27 @@ function exitToCatalog() {
   if (loop) { loop.stop(); loop = null; }
   state.running = false;
   state.paused = false;
+  state.justPressed.clear();
   selectGame(state.gameId); // vuelve a la vista previa del juego, sin partida
   setMode('browse');
   renderLobby();
   setStatus('Elegí otro juego o volvé a jugar.');
+}
+
+/* ---------------- Menú in-game ---------------- */
+
+function toggleGameMenu() {
+  const menu = $('#game-menu');
+  if (!menu) return;
+  const open = menu.hidden;
+  menu.hidden = !open;
+  $('#btn-menu')?.setAttribute('aria-expanded', String(open));
+}
+
+function closeGameMenu() {
+  const menu = $('#game-menu');
+  if (menu) menu.hidden = true;
+  $('#btn-menu')?.setAttribute('aria-expanded', 'false');
 }
 
 function toggleHostFullscreen() {
@@ -725,25 +750,82 @@ function toggleHostFullscreen() {
 }
 
 function updateHostFullscreenButton() {
-  const btn = $('#btn-fullscreen-host');
+  const btn = $('#menu-fullscreen');
   if (!btn) return;
-  const inPlay = $('#host-app')?.dataset.mode === 'play';
-  btn.hidden = !(inPlay && document.fullscreenEnabled);
+  btn.hidden = !document.fullscreenEnabled;
   btn.textContent = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa';
 }
 
-/* ---------------- Banner del juego elegido ---------------- */
+/* ---------------- Navegación del catálogo con P1 (teclado o joystick) ----------------
+   Flechas / stick mueven entre juegos; A o Enter / Start juega el elegido. */
 
-function renderHero() {
+function readP1() {
+  const kb = readKeyboardForSlot('P1');
+  const merged = { up: kb.up, down: kb.down, left: kb.left, right: kb.right, actionA: kb.actionA, start: kb.start };
+  for (const pad of connectedPads()) {
+    const p = readPadForSlot(pad.index);
+    merged.up = merged.up || p.up;
+    merged.down = merged.down || p.down;
+    merged.left = merged.left || p.left;
+    merged.right = merged.right || p.right;
+    merged.actionA = merged.actionA || p.actionA;
+    merged.start = merged.start || p.start;
+  }
+  return merged;
+}
+
+function cardCenter(el) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+// Elige la tarjeta más cercana en la dirección pedida (dx, dy de -1 a 1).
+function moveCatalogFocus(dx, dy) {
+  const cards = Array.from(document.querySelectorAll('.game-card'));
+  const cur = cards.find((c) => c.dataset.id === state.gameId) || cards[0];
+  if (!cur) return;
+  const c0 = cardCenter(cur);
+  let best = null;
+  let bestScore = Infinity;
+  for (const card of cards) {
+    if (card === cur) continue;
+    const c = cardCenter(card);
+    const vx = c.x - c0.x;
+    const vy = c.y - c0.y;
+    const along = vx * dx + vy * dy;
+    if (along <= 0) continue;
+    const across = Math.abs(vx * dy) + Math.abs(vy * dx);
+    const score = along + across * 2;
+    if (score < bestScore) { bestScore = score; best = card; }
+  }
+  if (!best) return;
+  chooseGame(best.dataset.id);
+  best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+function navTick() {
+  if ($('#host-app')?.dataset.mode !== 'browse') { navPrev = {}; return; }
+  const inp = readP1();
+  const prev = navPrev;
+  navPrev = { ...inp };
+  state.justPressed.clear();
+  const rise = (k) => inp[k] && !prev[k]; // solo el momento en que se aprieta
+  if (rise('left')) moveCatalogFocus(-1, 0);
+  else if (rise('right')) moveCatalogFocus(1, 0);
+  else if (rise('up')) moveCatalogFocus(0, -1);
+  else if (rise('down')) moveCatalogFocus(0, 1);
+  if (rise('actionA') || rise('start')) playSelected();
+}
+
+function navLoop() {
+  navTick();
+  requestAnimationFrame(navLoop);
+}
+
+/* ---------------- Botón Jugar y estado de listo ---------------- */
+
+function renderPlayButton() {
   const meta = getGameMeta(state.gameId);
-  const img = $('#hero-img');
-  const src = imageOf(meta.id);
-  if (img && img.getAttribute('src') !== src) img.src = src;
-  const cat = GAME_CATEGORIES.find((c) => c.id === categoryOf(meta.id));
-  setText('#hero-cat', cat ? cat.name : '');
-  setText('#hero-title', meta.name);
-  setText('#hero-blurb', meta.blurb);
-  setText('#hero-players', playersLabel(meta));
 
   const have = connectedSlots().length;
   const missing = meta.minPlayers - have;
@@ -759,17 +841,12 @@ function renderHero() {
   if (play) play.disabled = !ready;
 }
 
-function setText(sel, value) {
-  const el = $(sel);
-  if (el) el.textContent = value;
-}
-
 /* ---------------- UI del lobby ---------------- */
 
 function renderLobby() {
   $('#game-select').value = state.gameId;
   markCatalogSelection();
-  renderHero();
+  renderPlayButton();
   renderSlots();
 }
 

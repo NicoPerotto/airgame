@@ -20,31 +20,20 @@
     </div>
     <div class="top-controls">
       <div class="sr-only"><label>Juego <select id="game-select"></select></label></div>
-      <button id="btn-exit" class="ghost" hidden>← Catálogo</button>
-      <button id="btn-start" class="primary" hidden>Reiniciar</button>
       <button id="btn-pause" class="ghost" hidden>Pausa</button>
-      <button id="btn-fullscreen-host" class="ghost" hidden>Pantalla completa</button>
+      <div class="menu-anchor">
+        <button id="btn-menu" class="ghost" hidden aria-haspopup="true" aria-expanded="false" aria-controls="game-menu">Menú</button>
+        <div class="game-menu" id="game-menu" hidden>
+          <button type="button" class="menu-item" id="menu-catalog">Catálogo</button>
+          <button type="button" class="menu-item" id="menu-restart">Reiniciar</button>
+          <button type="button" class="menu-item" id="menu-fullscreen">Pantalla completa</button>
+        </div>
+      </div>
     </div>
   </header>
 
   <main class="host-main">
     <div class="main-left">
-      <section class="hero" id="hero" aria-live="polite">
-        <div class="hero-art"><img id="hero-img" alt=""></div>
-        <div class="hero-body">
-          <span class="hero-kicker" id="hero-cat"></span>
-          <h1 class="hero-title U" id="hero-title"></h1>
-          <p class="hero-blurb" id="hero-blurb"></p>
-          <div class="hero-meta">
-            <span class="hero-chip" id="hero-players"></span>
-            <span class="hero-chip" id="hero-ready"></span>
-          </div>
-          <div class="hero-actions">
-            <button id="btn-hero-play" class="primary hero-play" type="button">Jugar</button>
-          </div>
-        </div>
-      </section>
-
       <section class="stage-panel">
         <div class="stage">
           <canvas id="game-canvas" width="960" height="540"></canvas>
@@ -55,6 +44,8 @@
         <div class="catalog-head">
           <h2>Elegí un juego</h2>
           <span id="catalog-current"></span>
+          <span class="hero-chip" id="hero-ready" aria-live="polite"></span>
+          <button id="btn-hero-play" class="primary" type="button">Jugar</button>
         </div>
         <div id="catalog" class="catalog-rows"></div>
       </section>

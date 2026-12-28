@@ -1,4 +1,4 @@
-/* Airgame host: mismo lenguaje visual que la portada (oscuro violeta, cristal, pildoras). */
+﻿/* Airgame host: mismo lenguaje visual que la portada (oscuro violeta, cristal, pildoras). */
 :root {
   --pk: #ff6fb5;
   --vi: #a371f7;
@@ -416,7 +416,7 @@ select:disabled, input:disabled { opacity: 0.45; cursor: not-allowed; }
   min-height: 0;
   min-width: 0;
   display: grid;
-  grid-template-rows: clamp(200px, 36vh, 360px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 12px;
 }
 .main-left > * { min-width: 0; min-height: 0; }
@@ -697,3 +697,25 @@ select:disabled, input:disabled { opacity: 0.45; cursor: not-allowed; }
 .menu-item:hover:not(:disabled) { background: rgba(255, 111, 181, 0.18); }
 .menu-item:disabled { opacity: 0.45; cursor: not-allowed; }
 .menu-note { margin: 0; padding: 6px 4px; font: 700 12px/1.4 Nunito, sans-serif; color: #c9bcf7; }
+
+/* ---------------- Menú in-game y modo jugar a pantalla completa ---------------- */
+.menu-anchor { position: relative; }
+.game-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  min-width: 230px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: #150f30;
+  box-shadow: var(--shadow);
+}
+.game-menu[hidden] { display: none; }
+.game-menu .menu-item { width: 100%; }
+.host-app[data-mode="play"] .host-main { grid-template-columns: minmax(0, 1fr); }
+.host-app[data-mode="play"] .side { display: none; }
