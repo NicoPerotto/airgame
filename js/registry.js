@@ -41,6 +41,10 @@ export const GAME_LIST = [
   { id: 'bomba', name: 'Bomba Caliente', blurb: 'Pasá la bomba con A antes de que explote en tus manos. 2-4 jugadores.', minPlayers: 2, maxPlayers: 4 },
   { id: 'laberinto', name: 'Laberinto Cooperativo', blurb: 'Llegá todos juntos a la salida antes de que se acabe el tiempo. 2-4 jugadores.', minPlayers: 2, maxPlayers: 4 },
   { id: 'asteroides', name: 'Asteroides Cooperativo', blurb: 'Naves juntas contra la lluvia de asteroides. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
+  { id: 'ladrillos', name: 'Ladrillos en Equipo', blurb: 'Una pelota, una paleta por jugador: rompan todos los ladrillos juntos. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
+  { id: 'persecucion', name: 'Fuga del Laberinto', blurb: 'P1 come todos los puntos; los demás lo persiguen. 2-4 jugadores.', minPlayers: 2, maxPlayers: 4 },
+  { id: 'serpientes', name: 'Serpientes Glotonas', blurb: 'Cada uno con su serpiente: comé, crecé y no choques. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
+  { id: 'oleadas', name: 'Oleadas Espaciales', blurb: 'Naves contra una formación que baja. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
 ];
 
 const LOADERS = {
@@ -68,6 +72,10 @@ const LOADERS = {
   bomba: () => import('./games/bomba.js').then((m) => m.bomba),
   laberinto: () => import('./games/laberinto.js').then((m) => m.laberinto),
   asteroides: () => import('./games/asteroides.js').then((m) => m.asteroides),
+  ladrillos: () => import('./games/ladrillos.js').then((m) => m.ladrillos),
+  persecucion: () => import('./games/persecucion.js').then((m) => m.persecucion),
+  serpientes: () => import('./games/serpientes.js').then((m) => m.serpientes),
+  oleadas: () => import('./games/oleadas.js').then((m) => m.oleadas),
 };
 
 /* ---------------- Categorías y capturas ---------------- */
@@ -85,6 +93,7 @@ const CATEGORY_OF = {
   tresenraya: 'duelos', apila: 'duelos',
   memoria: 'reflejos', punteria: 'reflejos', ritmo: 'reflejos',
   bomba: 'todos', laberinto: 'todos', asteroides: 'todos',
+  ladrillos: 'todos', persecucion: 'duelos', serpientes: 'todos', oleadas: 'reflejos',
 };
 
 export function categoryOf(id) { return CATEGORY_OF[id] || 'todos'; }
