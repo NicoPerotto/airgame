@@ -45,6 +45,7 @@ export const GAME_LIST = [
   { id: 'persecucion', name: 'Fuga del Laberinto', blurb: 'P1 come todos los puntos; los demás lo persiguen. 2-4 jugadores.', minPlayers: 2, maxPlayers: 4 },
   { id: 'serpientes', name: 'Serpientes Glotonas', blurb: 'Cada uno con su serpiente: comé, crecé y no choques. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
   { id: 'oleadas', name: 'Oleadas Espaciales', blurb: 'Naves contra una formación que baja. 1-4 jugadores.', minPlayers: 1, maxPlayers: 4 },
+  { id: 'oca', name: 'La Gran Carrera', blurb: 'Tablero con todos los minijuegos: llegá primero a la meta. 2-4 jugadores.', minPlayers: 2, maxPlayers: 4 },
 ];
 
 const LOADERS = {
@@ -76,11 +77,13 @@ const LOADERS = {
   persecucion: () => import('./games/persecucion.js').then((m) => m.persecucion),
   serpientes: () => import('./games/serpientes.js').then((m) => m.serpientes),
   oleadas: () => import('./games/oleadas.js').then((m) => m.oleadas),
+  oca: () => import('./games/oca.js').then((m) => m.oca),
 };
 
 /* ---------------- Categorías y capturas ---------------- */
 
 export const GAME_CATEGORIES = [
+  { id: 'party', name: 'Party' },
   { id: 'duelos', name: 'Duelos' },
   { id: 'reflejos', name: 'Reflejos y ritmo' },
   { id: 'todos', name: 'Todos juntos' },
@@ -94,6 +97,7 @@ const CATEGORY_OF = {
   memoria: 'reflejos', punteria: 'reflejos', ritmo: 'reflejos',
   bomba: 'todos', laberinto: 'todos', asteroides: 'todos',
   ladrillos: 'todos', persecucion: 'duelos', serpientes: 'todos', oleadas: 'reflejos',
+  oca: 'party',
 };
 
 export function categoryOf(id) { return CATEGORY_OF[id] || 'todos'; }

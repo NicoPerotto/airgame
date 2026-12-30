@@ -37,7 +37,7 @@ try {
   const code = await host.page.evaluate(() => window.__airgameHost.roomCode);
   check('la pantalla abre una sala con codigo de 6 caracteres', /^[A-Z2-9]{6}$/.test(code), code);
   check('la tarjeta de sala muestra el codigo con guion', (await host.page.textContent('.room-code')).includes('-'));
-  check('el selector trae los 28 juegos', (await host.page.locator('#game-select option').count()) === 28);
+  check('el selector trae los 28 juegos', (await host.page.locator('#game-select option').count()) === 29);
 
   /* ---------- Mando 1 entra con el codigo ---------- */
   const c1 = await newPage();

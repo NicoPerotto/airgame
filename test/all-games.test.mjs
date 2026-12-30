@@ -43,7 +43,7 @@ function run(game, slots, ticks, inputFor) {
 }
 
 test('el catálogo tiene 28 juegos y cada uno carga con metadatos coherentes', async () => {
-  assert.equal(GAME_LIST.length, 28);
+  assert.equal(GAME_LIST.length, 29);
   for (const meta of GAME_LIST) {
     assert.ok(meta.name && meta.blurb, `${meta.id} sin nombre o descripción`);
     assert.ok(meta.minPlayers >= 1 && meta.maxPlayers <= 4 && meta.minPlayers <= meta.maxPlayers);
