@@ -12,8 +12,16 @@ const DUEL_IDS = ['tresenraya', 'apila'];
 const RANK_SIDES = [12, 8, 6, 4];
 const SURPRISE_SPOTS = new Set([9, 18, 27, 36, 45, 54, 63, 72]);
 const COOP_SPOTS = new Set([13, 26, 39, 52, 65, 78]);
-const INTRO_T = 2.5, RESOLVE_T = 2.5, MAX_GAME_T = 120;
+const INTRO_T = 2.5, RESOLVE_T = 1.8, ROLL_T = 1.6, MOVE_SPEED = 6, MAX_GAME_T = 120;
 const ALL_IDS = [...RANK_IDS, ...SURPRISE_IDS, ...Object.keys(COOP_IDS), ...DUEL_IDS];
+const PIPS = {
+  1: [[0, 0]],
+  2: [[-1, -1], [1, 1]],
+  3: [[-1, -1], [0, 0], [1, 1]],
+  4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+  5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
+  6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
+};
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const roll = (sides) => 1 + Math.floor(Math.random() * sides);
@@ -22,6 +30,14 @@ function cellXY(i) {
   const row = Math.floor(i / 10), col = i % 10;
   const c = row % 2 === 0 ? col : 9 - col;
   return { x: X0 + c * CW, y: Y0 + (7 - row) * CH };
+}
+
+// Posición en pantalla de una ficha con avance fraccionario (sigue el camino de la serpentina).
+function tokenXY(f) {
+  const v = Math.max(0, Math.min(GOAL - 1, f));
+  const i0 = Math.floor(v), frac = v - i0;
+  const a = cellXY(i0), b = cellXY(Math.min(GOAL - 1, i0 + 1));
+  return { x: a.x + (b.x - a.x) * frac + CW / 2, y: a.y + (b.y - a.y) * frac + CH / 2 };
 }
 
 function advance(s, sl, n) {
@@ -47,6 +63,8 @@ function nextEvent(s) {
   s.phase = 'intro';
   s.timer = INTRO_T;
   s.rolls = {};
+  s.rollOrder = [];
+  s.face = {};
   s.moved = [];
   s.message = '';
   if (ev.kind === 'ranking') s.note = `Ronda ${s.round}: ${name}`;
@@ -73,17 +91,15 @@ function finishGame(s, st) {
       (scores[b] || 0) - (scores[a] || 0) || s.slots.indexOf(a) - s.slots.indexOf(b));
     order.forEach((sl, i) => {
       const sides = RANK_SIDES[i] || 4;
-      const v = roll(sides);
-      s.rolls[sl] = { sides, value: v };
-      advance(s, sl, v);
+      s.rolls[sl] = { sides, value: roll(sides) };
+      advance(s, sl, s.rolls[sl].value);
     });
     s.message = `Puesto: ${order.join(' › ')}`;
   } else if (ev.kind === 'sorpresa') {
     const w = st.winner;
     if (w && s.slots.includes(w)) {
-      const v = roll(8);
-      s.rolls[w] = { sides: 8, value: v };
-      advance(s, w, v);
+      s.rolls[w] = { sides: 8, value: roll(8) };
+      advance(s, w, s.rolls[w].value);
       s.message = `${w} gana y avanza 1d8`;
     } else {
       s.message = 'Nadie gana la sorpresa';
@@ -93,9 +109,8 @@ function finishGame(s, st) {
     const need = COOP_IDS[ev.gameId];
     if (score > need) {
       for (const sl of s.slots) {
-        const v = roll(4);
-        s.rolls[sl] = { sides: 4, value: v };
-        advance(s, sl, v);
+        s.rolls[sl] = { sides: 4, value: roll(4) };
+        advance(s, sl, s.rolls[sl].value);
       }
       s.message = `¡Equipo con ${score} puntos! Todos avanzan 1d4`;
     } else {
@@ -105,18 +120,20 @@ function finishGame(s, st) {
     const w = st.winner === 'P1' ? ev.slots[0] : st.winner === 'P2' ? ev.slots[1] : null;
     if (w) {
       const l = ev.slots.find((x) => x !== w);
-      const vw = roll(6), vl = roll(4);
-      s.rolls[w] = { sides: 6, value: vw };
-      s.rolls[l] = { sides: 4, value: vl };
-      advance(s, w, vw);
-      advance(s, l, -vl);
+      s.rolls[w] = { sides: 6, value: roll(6) };
+      s.rolls[l] = { sides: 4, value: roll(4) };
+      advance(s, w, s.rolls[w].value);
+      advance(s, l, -s.rolls[l].value);
       s.message = `${w} gana el duelo: avanza 1d6 · ${l} retrocede 1d4`;
     } else {
       s.message = 'Empate en el duelo: nadie se mueve';
     }
   }
-  s.phase = 'resolve';
-  s.timer = RESOLVE_T;
+  s.rollOrder = Object.keys(s.rolls);
+  for (const sl of s.rollOrder) s.face[sl] = roll(s.rolls[sl].sides);
+  s.rollT = 0;
+  s.faceT = 0;
+  s.phase = 'roll';
 }
 
 // Devuelve true si alguien llegó a la meta (fin del juego).
@@ -157,35 +174,143 @@ function landings(s) {
   return false;
 }
 
+/* ---------------- Dibujo ---------------- */
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y);
+  c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r);
+  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  c.lineTo(x + r, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - r);
+  c.lineTo(x, y + r);
+  c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
+}
+
+function polygon(c, x, y, r, n, fill) {
+  c.beginPath();
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI * 2) / n;
+    const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+    if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+  }
+  c.closePath();
+  c.fillStyle = fill;
+  c.fill();
+}
+
+// Dado dibujado: d6 con puntos; el resto con su forma geométrica y el número.
+function drawDie(R, x, y, size, sides, value, color) {
+  const c = R.ctx, h = size / 2;
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,0.55)';
+  c.shadowBlur = 10;
+  c.shadowOffsetY = 4;
+  roundRect(c, x - h, y - h, size, size, 9);
+  c.fillStyle = '#fbf7ff';
+  c.fill();
+  c.shadowBlur = 0;
+  c.shadowOffsetY = 0;
+  c.lineWidth = 3;
+  c.strokeStyle = color;
+  c.stroke();
+  if (sides === 6) {
+    c.fillStyle = '#0b0817';
+    for (const [dx, dy] of PIPS[value] || []) {
+      c.beginPath();
+      c.arc(x + dx * size * 0.24, y + dy * size * 0.24, size * 0.075, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
+    return;
+  }
+  const n = sides === 4 ? 3 : sides === 8 ? 4 : 5;
+  polygon(c, x, y, size * 0.36, n, color);
+  c.restore();
+  R.text(String(value), x, y + size * 0.14, { size: size * 0.38, color: '#fff', align: 'center', weight: 900 });
+}
+
 function drawBoard(game, s, R) {
+  const c = R.ctx;
+  const grad = c.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#24134f');
+  grad.addColorStop(1, '#0b0817');
+  c.fillStyle = grad;
+  c.fillRect(0, 0, W, H);
+
   for (let i = 0; i < GOAL; i++) {
     const { x, y } = cellXY(i);
-    const color = i === 0 ? '#3d8bfd' : SURPRISE_SPOTS.has(i) ? '#ff6fb5' : COOP_SPOTS.has(i) ? '#7ee787' : '#1d1638';
-    R.rect(x + 2, y + 2, CW - 4, CH - 4, color);
-    R.text(String(i), x + CW / 2, y + CH / 2 + 6, { size: 13, color: '#0b0817', align: 'center', weight: 800 });
+    const special = SURPRISE_SPOTS.has(i) || COOP_SPOTS.has(i);
+    const base = i === 0 ? '#3d8bfd' : SURPRISE_SPOTS.has(i) ? '#ff6fb5' : COOP_SPOTS.has(i) ? '#7ee787' : '#1d1638';
+    roundRect(c, x + 3, y + 3, CW - 6, CH - 6, 7);
+    c.fillStyle = base;
+    c.globalAlpha = special ? 0.6 + 0.3 * Math.sin(s.t * 3 + i) : 1;
+    c.fill();
+    c.globalAlpha = 1;
+    c.lineWidth = 1;
+    c.strokeStyle = 'rgba(255,255,255,0.12)';
+    c.stroke();
+    const icon = SURPRISE_SPOTS.has(i) ? '⚡' : COOP_SPOTS.has(i) ? '★' : '';
+    R.text(String(i), x + CW / 2, y + CH / 2 + 5, { size: 13, color: icon ? '#0b0817' : '#8f80c9', align: 'center', weight: 800 });
+    if (icon) R.text(icon, x + 10, y + 16, { size: 12, color: '#0b0817', align: 'left', weight: 900 });
   }
 
+  R.text('🏁 META 80', X0 + CW * 9 + CW / 2, Y0 - 12, { size: 16, color: '#ffc53d', align: 'center', weight: 900 });
+
+  // Fichas: se mueven casilla por casilla hacia su posición.
   s.slots.forEach((sl, idx) => {
-    const c = cellXY(Math.min(s.pos[sl], GOAL - 1));
-    const ox = (idx % 2) * 30 - 15, oy = idx < 2 ? -8 : 14;
-    R.rect(c.x + CW / 2 + ox - 11, c.y + CH / 2 + oy - 8, 22, 16, COLORS[sl]);
-    R.text(sl.slice(1), c.x + CW / 2 + ox, c.y + CH / 2 + oy + 5, { size: 12, color: '#0b0817', align: 'center', weight: 900 });
+    const p = tokenXY(s.mv[sl]);
+    const ox = (idx % 2) * 26 - 13, oy = idx < 2 ? -9 : 9;
+    const x = p.x + ox, y = p.y + oy;
+    c.save();
+    c.shadowColor = COLORS[sl];
+    c.shadowBlur = 16;
+    c.beginPath();
+    c.arc(x, y, 13, 0, Math.PI * 2);
+    c.fillStyle = COLORS[sl];
+    c.fill();
+    c.shadowBlur = 0;
+    c.lineWidth = 2.5;
+    c.strokeStyle = '#fff';
+    c.stroke();
+    c.restore();
+    R.text(sl.slice(1), x, y + 5, { size: 13, color: '#0b0817', align: 'center', weight: 900 });
   });
 
-  R.text(s.note || 'La Gran Carrera', W / 2, 42, { size: 22, color: '#ffc53d', align: 'center', weight: 900 });
-  R.text(`Meta: ${GOAL}`, W - 20, 42, { size: 18, color: '#b9a8ff', align: 'right', weight: 800 });
+  R.text(s.note || 'La Gran Carrera', W / 2, 36, { size: 21, color: '#ffc53d', align: 'center', weight: 900 });
+  R.text('LA GRAN CARRERA', 20, 36, { size: 15, color: '#b9a8ff', align: 'left', weight: 900 });
+  if (s.phase === 'roll') R.text('Tiran los dados…', W / 2, 64, { size: 16, color: '#fff', align: 'center', weight: 800 });
+  else if (s.message) R.text(s.message, W / 2, 64, { size: 16, color: '#fff', align: 'center', weight: 800 });
+  if (!game._ready) R.text('Cargando minijuegos…', 20, 62, { size: 14, color: '#b9a8ff', align: 'left' });
 
-  const rolls = Object.entries(s.rolls).map(([sl, r]) => `${sl} d${r.sides}→${r.value}`).join('   ');
-  if (s.phase === 'resolve' && rolls) R.text(rolls, W / 2, 490, { size: 20, color: '#fff', align: 'center', weight: 900 });
-  else if (s.message) R.text(s.message, W / 2, 490, { size: 18, color: '#fff', align: 'center', weight: 800 });
-  if (!game._ready) R.text('Cargando minijuegos…', W / 2, 520, { size: 16, color: '#b9a8ff', align: 'center' });
+  // Bandeja de dados: cada jugador tira el suyo.
+  const n = s.rollOrder.length;
+  const spacing = 150;
+  const startX = W / 2 - ((n - 1) * spacing) / 2;
+  s.rollOrder.forEach((sl, i) => {
+    const r = s.rolls[sl];
+    const shown = s.phase === 'roll' ? s.face[sl] : r.value;
+    const dx = startX + i * spacing;
+    drawDie(R, dx - 40, 494, 40, r.sides, shown, COLORS[sl]);
+    R.text(`${sl}  d${r.sides}`, dx - 14, 500, { size: 14, color: COLORS[sl], align: 'left', weight: 900 });
+  });
 
-  R.text(s.slots.map((sl) => `${sl}: ${s.pos[sl]}`).join('   ·   '), W / 2, 524, {
-    size: 16, color: '#d6d0f0', align: 'center', weight: 800,
+  R.text(s.slots.map((sl) => `${sl}: ${s.pos[sl]}`).join('   ·   '), W / 2, 532, {
+    size: 14, color: '#d6d0f0', align: 'center', weight: 800,
   });
-  R.text('Azul: inicio · Rosa: sorpresa · Verde: cooperativa · Dos en una casilla: duelo', W / 2, 506, {
-    size: 12, color: '#6d5ca8', align: 'center',
-  });
+}
+
+function drawConfetti(R, t) {
+  const c = R.ctx;
+  for (let i = 0; i < 60; i++) {
+    const x = (i * 97 + t * 120 * (1 + (i % 3))) % W;
+    const y = (i * 53 + t * 90) % H;
+    c.fillStyle = ['#ff6fb5', '#ffc53d', '#3d8bfd', '#7ee787'][i % 4];
+    c.fillRect(x, y, 6, 10);
+  }
 }
 
 const oca = {
@@ -205,22 +330,27 @@ const oca = {
       this._loading = Promise.all(ALL_IDS.map((id) => loadGameModule(id).then((m) => { this._mods[id] = m; })))
         .then(() => { this._ready = true; });
     }
-    const pos = {};
-    for (const sl of slots) pos[sl] = 0;
+    const pos = {}, mv = {};
+    for (const sl of slots) { pos[sl] = 0; mv[sl] = 0; }
     return {
-      slots, pos,
+      slots, pos, mv,
       round: 0,
       phase: 'idle',
       ev: null,
       timer: 0,
       subT: 0,
+      rollT: 0,
+      faceT: 0,
       queue: [],
       moved: [],
       rolls: {},
+      rollOrder: [],
+      face: {},
       note: '',
       message: '',
       winner: null,
       mode: 'play',
+      t: 0,
       _prev: {},
     };
   },
@@ -232,6 +362,7 @@ const oca = {
     const taps = sampleTaps(s, ctx.inputs);
     if (restartOnStart(s, taps, this)) return;
     if (s.mode === 'over' || !this._ready) return;
+    s.t += ctx.dt;
 
     if (s.phase === 'idle') { nextEvent(s); return; }
     if (s.phase === 'intro') {
@@ -251,6 +382,30 @@ const oca = {
       if (st.mode !== 'over' && s.subT < MAX_GAME_T) return;
       st.mode = 'over';
       finishGame(s, st);
+      return;
+    }
+    if (s.phase === 'roll') {
+      s.rollT += ctx.dt;
+      s.faceT += ctx.dt;
+      if (s.faceT >= 0.08) {
+        s.faceT = 0;
+        for (const sl of s.rollOrder) s.face[sl] = roll(s.rolls[sl].sides);
+      }
+      if (s.rollT >= ROLL_T) {
+        for (const sl of s.rollOrder) s.face[sl] = s.rolls[sl].value;
+        s.phase = 'move';
+      }
+      return;
+    }
+    if (s.phase === 'move') {
+      let moving = false;
+      for (const sl of s.slots) {
+        const d = s.pos[sl] - s.mv[sl];
+        if (Math.abs(d) < 0.01) { s.mv[sl] = s.pos[sl]; continue; }
+        moving = true;
+        s.mv[sl] += Math.sign(d) * Math.min(Math.abs(d), MOVE_SPEED * ctx.dt);
+      }
+      if (!moving) { s.phase = 'resolve'; s.timer = RESOLVE_T; }
       return;
     }
     if (s.phase === 'resolve') {
@@ -274,8 +429,10 @@ const oca = {
     drawBoard(this, s, R);
     if (s.mode === 'over') {
       R.rect(0, 0, W, H, 'rgba(11,8,23,0.78)');
-      R.text(s.message, W / 2, H / 2 - 10, { size: 48, color: '#ffc53d', align: 'center', weight: 900 });
-      R.text('Pulsá START para revancha', W / 2, H / 2 + 40, { size: 20, color: '#d6d0f0', align: 'center' });
+      drawConfetti(R, s.t);
+      R.text('🏆', W / 2, H / 2 - 70, { size: 70, color: '#ffc53d', align: 'center' });
+      R.text(s.message, W / 2, H / 2 + 4, { size: 44, color: '#ffc53d', align: 'center', weight: 900 });
+      R.text('Pulsá START para revancha', W / 2, H / 2 + 50, { size: 20, color: '#d6d0f0', align: 'center' });
     }
   },
 };
