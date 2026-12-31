@@ -1,10 +1,12 @@
-/* La Gran Carrera — tablero tipo oca con los minijuegos. 2 a 4 jugadores. Gana el primero en llegar a la meta. */
+/* La Gran Carrera — tablero en espiral con los minijuegos. 2 a 4 jugadores. Cada uno tira su dado con A. Gana el primero en llegar al centro. */
 import { SLOTS, COLORS, activeSlots, sampleTaps, restartOnStart } from './common.js';
 import { loadGameModule, getGameMeta } from '../registry.js';
 
 const W = 960, H = 540;
 const GOAL = 80;
-const CW = 86, CH = 46, X0 = 50, Y0 = 92;
+const N = 11, CS = 33;                       // grilla 11x11
+const BX = Math.round((W - N * CS) / 2), BY = 92;
+const CENTER = { x0: 3, x1: 7 };             // bloque central (3..7) reservado para los dados
 const RANK_IDS = ['memoria', 'punteria', 'ritmo', 'serpientes', 'oleadas'];
 const SURPRISE_IDS = ['persecucion', 'bomba'];
 const COOP_IDS = { ladrillos: 200, asteroides: 150, laberinto: 60 };
@@ -12,8 +14,9 @@ const DUEL_IDS = ['tresenraya', 'apila'];
 const RANK_SIDES = [12, 8, 6, 4];
 const SURPRISE_SPOTS = new Set([9, 18, 27, 36, 45, 54, 63, 72]);
 const COOP_SPOTS = new Set([13, 26, 39, 52, 65, 78]);
-const INTRO_T = 2.5, RESOLVE_T = 1.8, ROLL_T = 1.6, MOVE_SPEED = 6, MAX_GAME_T = 120;
+const INTRO_T = 2.5, RESOLVE_T = 1.8, SPIN_T = 0.9, MOVE_SPEED = 6, MAX_GAME_T = 120, ROLL_WAIT = 12;
 const ALL_IDS = [...RANK_IDS, ...SURPRISE_IDS, ...Object.keys(COOP_IDS), ...DUEL_IDS];
+const DIE_POS = [[-30, -22], [30, -22], [-30, 24], [30, 24]];
 const PIPS = {
   1: [[0, 0]],
   2: [[-1, -1], [1, 1]],
@@ -26,18 +29,31 @@ const PIPS = {
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const roll = (sides) => 1 + Math.floor(Math.random() * sides);
 
+// Espiral: anillos de afuera hacia adentro, de a un anillo por vez; se toman las primeras GOAL casillas.
+function buildTrack() {
+  const cells = [];
+  for (let k = 0; k < 3; k++) {
+    const lo = k, hi = N - 1 - k;
+    for (let x = lo; x <= hi; x++) cells.push([x, lo]);
+    for (let y = lo + 1; y <= hi; y++) cells.push([hi, y]);
+    for (let x = hi - 1; x >= lo; x--) cells.push([x, hi]);
+    for (let y = hi - 1; y > lo; y--) cells.push([lo, y]);
+  }
+  return cells.slice(0, GOAL);
+}
+const TRACK = buildTrack();
+
 function cellXY(i) {
-  const row = Math.floor(i / 10), col = i % 10;
-  const c = row % 2 === 0 ? col : 9 - col;
-  return { x: X0 + c * CW, y: Y0 + (7 - row) * CH };
+  const [gx, gy] = TRACK[Math.max(0, Math.min(GOAL - 1, i))];
+  return { x: BX + gx * CS, y: BY + gy * CS };
 }
 
-// Posición en pantalla de una ficha con avance fraccionario (sigue el camino de la serpentina).
+// Posición en pantalla de una ficha con avance fraccionario (sigue la espiral).
 function tokenXY(f) {
   const v = Math.max(0, Math.min(GOAL - 1, f));
   const i0 = Math.floor(v), frac = v - i0;
   const a = cellXY(i0), b = cellXY(Math.min(GOAL - 1, i0 + 1));
-  return { x: a.x + (b.x - a.x) * frac + CW / 2, y: a.y + (b.y - a.y) * frac + CH / 2 };
+  return { x: a.x + (b.x - a.x) * frac + CS / 2, y: a.y + (b.y - a.y) * frac + CS / 2 };
 }
 
 function advance(s, sl, n) {
@@ -64,7 +80,8 @@ function nextEvent(s) {
   s.timer = INTRO_T;
   s.rolls = {};
   s.rollOrder = [];
-  s.face = {};
+  s.rolled = {};
+  s.spin = {};
   s.moved = [];
   s.message = '';
   if (ev.kind === 'ranking') s.note = `Ronda ${s.round}: ${name}`;
@@ -82,24 +99,19 @@ function startGame(game, s) {
   s.subT = 0;
 }
 
+// Al terminar el minijuego se define quién tira y con qué dado; los dados los tira cada jugador con A.
 function finishGame(s, st) {
   const ev = s.ev;
-  s.moved = [];
   if (ev.kind === 'ranking') {
     const scores = ev.gameId === 'memoria' ? st.scores : st.score;
     const order = s.slots.slice().sort((a, b) =>
       (scores[b] || 0) - (scores[a] || 0) || s.slots.indexOf(a) - s.slots.indexOf(b));
-    order.forEach((sl, i) => {
-      const sides = RANK_SIDES[i] || 4;
-      s.rolls[sl] = { sides, value: roll(sides) };
-      advance(s, sl, s.rolls[sl].value);
-    });
+    order.forEach((sl, i) => { s.rolls[sl] = { sides: RANK_SIDES[i] || 4, sign: 1, value: null }; });
     s.message = `Puesto: ${order.join(' › ')}`;
   } else if (ev.kind === 'sorpresa') {
     const w = st.winner;
     if (w && s.slots.includes(w)) {
-      s.rolls[w] = { sides: 8, value: roll(8) };
-      advance(s, w, s.rolls[w].value);
+      s.rolls[w] = { sides: 8, sign: 1, value: null };
       s.message = `${w} gana y avanza 1d8`;
     } else {
       s.message = 'Nadie gana la sorpresa';
@@ -108,10 +120,7 @@ function finishGame(s, st) {
     const score = ev.gameId === 'laberinto' ? laberintoScore(st) : st.score;
     const need = COOP_IDS[ev.gameId];
     if (score > need) {
-      for (const sl of s.slots) {
-        s.rolls[sl] = { sides: 4, value: roll(4) };
-        advance(s, sl, s.rolls[sl].value);
-      }
+      for (const sl of s.slots) s.rolls[sl] = { sides: 4, sign: 1, value: null };
       s.message = `¡Equipo con ${score} puntos! Todos avanzan 1d4`;
     } else {
       s.message = `Equipo con ${score} puntos (hacía falta más de ${need})`;
@@ -120,20 +129,31 @@ function finishGame(s, st) {
     const w = st.winner === 'P1' ? ev.slots[0] : st.winner === 'P2' ? ev.slots[1] : null;
     if (w) {
       const l = ev.slots.find((x) => x !== w);
-      s.rolls[w] = { sides: 6, value: roll(6) };
-      s.rolls[l] = { sides: 4, value: roll(4) };
-      advance(s, w, s.rolls[w].value);
-      advance(s, l, -s.rolls[l].value);
+      s.rolls[w] = { sides: 6, sign: 1, value: null };
+      s.rolls[l] = { sides: 4, sign: -1, value: null };
       s.message = `${w} gana el duelo: avanza 1d6 · ${l} retrocede 1d4`;
     } else {
       s.message = 'Empate en el duelo: nadie se mueve';
     }
   }
   s.rollOrder = Object.keys(s.rolls);
-  for (const sl of s.rollOrder) s.face[sl] = roll(s.rolls[sl].sides);
-  s.rollT = 0;
-  s.faceT = 0;
-  s.phase = 'roll';
+  s.rolled = {};
+  s.spin = {};
+  s.awaitT = 0;
+  if (!s.rollOrder.length) {
+    s.phase = 'resolve';
+    s.timer = RESOLVE_T;
+  } else {
+    s.phase = 'await';
+  }
+}
+
+function doRoll(s, sl) {
+  const r = s.rolls[sl];
+  r.value = roll(r.sides);
+  s.rolled[sl] = true;
+  s.spin[sl] = SPIN_T;
+  advance(s, sl, r.sign * r.value);
 }
 
 // Devuelve true si alguien llegó a la meta (fin del juego).
@@ -144,7 +164,7 @@ function landings(s) {
     s.winner = reached[0];
     s.mode = 'over';
     s.phase = 'over';
-    s.message = `¡Llegó ${reached[0]} primero!`;
+    s.message = `¡Llegó ${reached[0]} al centro primero!`;
     return true;
   }
   const events = [];
@@ -202,7 +222,7 @@ function polygon(c, x, y, r, n, fill) {
   c.fill();
 }
 
-// Dado dibujado: d6 con puntos; el resto con su forma geométrica y el número.
+// Dado dibujado: d6 con puntos; el resto con su forma geométrica y el número. value null = todavía sin tirar.
 function drawDie(R, x, y, size, sides, value, color) {
   const c = R.ctx, h = size / 2;
   c.save();
@@ -210,14 +230,14 @@ function drawDie(R, x, y, size, sides, value, color) {
   c.shadowBlur = 10;
   c.shadowOffsetY = 4;
   roundRect(c, x - h, y - h, size, size, 9);
-  c.fillStyle = '#fbf7ff';
+  c.fillStyle = value === null ? '#3a2d66' : '#fbf7ff';
   c.fill();
   c.shadowBlur = 0;
   c.shadowOffsetY = 0;
   c.lineWidth = 3;
   c.strokeStyle = color;
   c.stroke();
-  if (sides === 6) {
+  if (sides === 6 && value !== null) {
     c.fillStyle = '#0b0817';
     for (const [dx, dy] of PIPS[value] || []) {
       c.beginPath();
@@ -227,7 +247,12 @@ function drawDie(R, x, y, size, sides, value, color) {
     c.restore();
     return;
   }
-  const n = sides === 4 ? 3 : sides === 8 ? 4 : 5;
+  if (value === null) {
+    c.restore();
+    R.text('?', x, y + size * 0.14, { size: size * 0.45, color: '#d6d0f0', align: 'center', weight: 900 });
+    return;
+  }
+  const n = sides === 4 ? 3 : sides === 8 ? 4 : sides === 12 ? 5 : 4;
   polygon(c, x, y, size * 0.36, n, color);
   c.restore();
   R.text(String(value), x, y + size * 0.14, { size: size * 0.38, color: '#fff', align: 'center', weight: 900 });
@@ -241,65 +266,100 @@ function drawBoard(game, s, R) {
   c.fillStyle = grad;
   c.fillRect(0, 0, W, H);
 
+  // Zona central donde aparecen los dados.
+  const cx0 = BX + CENTER.x0 * CS, cy0 = BY + CENTER.x0 * CS;
+  const cw = (CENTER.x1 - CENTER.x0 + 1) * CS;
+  roundRect(c, cx0 + 2, cy0 + 2, cw - 4, cw - 4, 14);
+  c.fillStyle = 'rgba(255,197,61,0.07)';
+  c.fill();
+  c.lineWidth = 2;
+  c.strokeStyle = 'rgba(255,197,61,0.35)';
+  c.stroke();
+
   for (let i = 0; i < GOAL; i++) {
     const { x, y } = cellXY(i);
     const special = SURPRISE_SPOTS.has(i) || COOP_SPOTS.has(i);
     const base = i === 0 ? '#3d8bfd' : SURPRISE_SPOTS.has(i) ? '#ff6fb5' : COOP_SPOTS.has(i) ? '#7ee787' : '#1d1638';
-    roundRect(c, x + 3, y + 3, CW - 6, CH - 6, 7);
+    roundRect(c, x + 2, y + 2, CS - 4, CS - 4, 6);
     c.fillStyle = base;
     c.globalAlpha = special ? 0.6 + 0.3 * Math.sin(s.t * 3 + i) : 1;
     c.fill();
     c.globalAlpha = 1;
-    c.lineWidth = 1;
-    c.strokeStyle = 'rgba(255,255,255,0.12)';
-    c.stroke();
+    if (i === GOAL - 1) { c.lineWidth = 3; c.strokeStyle = '#ffc53d'; c.stroke(); }
     const icon = SURPRISE_SPOTS.has(i) ? '⚡' : COOP_SPOTS.has(i) ? '★' : '';
-    R.text(String(i), x + CW / 2, y + CH / 2 + 5, { size: 13, color: icon ? '#0b0817' : '#8f80c9', align: 'center', weight: 800 });
-    if (icon) R.text(icon, x + 10, y + 16, { size: 12, color: '#0b0817', align: 'left', weight: 900 });
+    R.text(String(i), x + CS / 2, y + CS / 2 + 4, { size: 10, color: icon ? '#0b0817' : '#8f80c9', align: 'center', weight: 800 });
+    if (icon) R.text(icon, x + 6, y + 12, { size: 9, color: '#0b0817', align: 'left', weight: 900 });
   }
 
-  R.text('🏁 META 80', X0 + CW * 9 + CW / 2, Y0 - 12, { size: 16, color: '#ffc53d', align: 'center', weight: 900 });
+  R.text('🏁 CENTRO', BX + 5.5 * CS, cy0 + 22, { size: 13, color: '#ffc53d', align: 'center', weight: 900 });
 
-  // Fichas: se mueven casilla por casilla hacia su posición.
+  // Fichas: se mueven casilla por casilla por la espiral.
   s.slots.forEach((sl, idx) => {
     const p = tokenXY(s.mv[sl]);
-    const ox = (idx % 2) * 26 - 13, oy = idx < 2 ? -9 : 9;
+    const ox = (idx % 2) * 18 - 9, oy = idx < 2 ? -6 : 6;
     const x = p.x + ox, y = p.y + oy;
     c.save();
     c.shadowColor = COLORS[sl];
-    c.shadowBlur = 16;
+    c.shadowBlur = 14;
     c.beginPath();
-    c.arc(x, y, 13, 0, Math.PI * 2);
+    c.arc(x, y, 9, 0, Math.PI * 2);
     c.fillStyle = COLORS[sl];
     c.fill();
     c.shadowBlur = 0;
-    c.lineWidth = 2.5;
+    c.lineWidth = 2;
     c.strokeStyle = '#fff';
     c.stroke();
     c.restore();
-    R.text(sl.slice(1), x, y + 5, { size: 13, color: '#0b0817', align: 'center', weight: 900 });
+    R.text(sl.slice(1), x, y + 4, { size: 10, color: '#0b0817', align: 'center', weight: 900 });
   });
+
+  // Dados en el centro: uno por jugador que tira.
+  const mid = BX + 5.5 * CS;
+  const midY = BY + 5.5 * CS;
+  s.rollOrder.forEach((sl, i) => {
+    const r = s.rolls[sl];
+    const [ox, oy] = DIE_POS[i] || [0, 0];
+    const dx = mid + ox, dy = midY + oy;
+    let shown = r.value;
+    if (s.rolled[sl] && s.spin[sl] > 0) shown = 1 + (Math.floor(s.t * 18 + i * 3) % r.sides);
+    drawDie(R, dx, dy, 38, r.sides, shown, COLORS[sl]);
+    R.text(`${sl} d${r.sides}`, dx, dy - 25, { size: 11, color: COLORS[sl], align: 'center', weight: 900 });
+  });
+  if (s.phase === 'await' && s.rollOrder.some((sl) => !s.rolled[sl])) {
+    R.text('¡Pulsá A para tirar!', mid, midY + 58, { size: 13, color: '#fff', align: 'center', weight: 900 });
+  }
 
   R.text(s.note || 'La Gran Carrera', W / 2, 36, { size: 21, color: '#ffc53d', align: 'center', weight: 900 });
   R.text('LA GRAN CARRERA', 20, 36, { size: 15, color: '#b9a8ff', align: 'left', weight: 900 });
-  if (s.phase === 'roll') R.text('Tiran los dados…', W / 2, 64, { size: 16, color: '#fff', align: 'center', weight: 800 });
-  else if (s.message) R.text(s.message, W / 2, 64, { size: 16, color: '#fff', align: 'center', weight: 800 });
+  if (s.message) R.text(s.message, W / 2, 64, { size: 15, color: '#fff', align: 'center', weight: 800 });
   if (!game._ready) R.text('Cargando minijuegos…', 20, 62, { size: 14, color: '#b9a8ff', align: 'left' });
 
-  // Bandeja de dados: cada jugador tira el suyo.
-  const n = s.rollOrder.length;
-  const spacing = 150;
-  const startX = W / 2 - ((n - 1) * spacing) / 2;
-  s.rollOrder.forEach((sl, i) => {
-    const r = s.rolls[sl];
-    const shown = s.phase === 'roll' ? s.face[sl] : r.value;
-    const dx = startX + i * spacing;
-    drawDie(R, dx - 40, 494, 40, r.sides, shown, COLORS[sl]);
-    R.text(`${sl}  d${r.sides}`, dx - 14, 500, { size: 14, color: COLORS[sl], align: 'left', weight: 900 });
+  // Panel izquierdo: posición de cada jugador.
+  s.slots.forEach((sl, i) => {
+    const y = 130 + i * 74;
+    R.text(sl, 24, y + 16, { size: 18, color: COLORS[sl], align: 'left', weight: 900 });
+    R.text(`Casilla ${s.pos[sl]} / ${GOAL}`, 24, y + 38, { size: 14, color: '#d6d0f0', align: 'left', weight: 800 });
+    roundRect(c, 24, y + 46, 220, 10, 5);
+    c.fillStyle = 'rgba(255,255,255,0.1)';
+    c.fill();
+    roundRect(c, 24, y + 46, Math.max(4, 220 * (s.pos[sl] / GOAL)), 10, 5);
+    c.fillStyle = COLORS[sl];
+    c.fill();
   });
 
-  R.text(s.slots.map((sl) => `${sl}: ${s.pos[sl]}`).join('   ·   '), W / 2, 532, {
-    size: 14, color: '#d6d0f0', align: 'center', weight: 800,
+  // Panel derecho: referencias del tablero.
+  const legend = [
+    ['#3d8bfd', 'Inicio (casilla 0)'],
+    ['#ff6fb5', '⚡ Sorpresa: gana uno, 1d8'],
+    ['#7ee787', '★ Cooperativa: si pasan X, 1d4'],
+    ['#6d5ca8', 'Dos en una casilla: duelo'],
+  ];
+  legend.forEach(([col, txt], i) => {
+    const y = 140 + i * 40;
+    roundRect(c, 700, y, 18, 18, 4);
+    c.fillStyle = col;
+    c.fill();
+    R.text(txt, 728, y + 14, { size: 13, color: '#d6d0f0', align: 'left', weight: 800 });
   });
 }
 
@@ -316,7 +376,7 @@ function drawConfetti(R, t) {
 const oca = {
   id: 'oca',
   name: 'La Gran Carrera',
-  blurb: 'Tablero con todos los minijuegos: llegá primero a la meta. Dados según tu puesto, casillas sorpresa y duelos. 2-4 jugadores.',
+  blurb: 'Tablero en espiral con todos los minijuegos: llegá primero al centro. Cada uno tira su dado con A. 2-4 jugadores.',
   minPlayers: 2,
   maxPlayers: 4,
   seats: SLOTS,
@@ -339,13 +399,13 @@ const oca = {
       ev: null,
       timer: 0,
       subT: 0,
-      rollT: 0,
-      faceT: 0,
+      awaitT: 0,
       queue: [],
       moved: [],
       rolls: {},
       rollOrder: [],
-      face: {},
+      rolled: {},
+      spin: {},
       note: '',
       message: '',
       winner: null,
@@ -384,17 +444,14 @@ const oca = {
       finishGame(s, st);
       return;
     }
-    if (s.phase === 'roll') {
-      s.rollT += ctx.dt;
-      s.faceT += ctx.dt;
-      if (s.faceT >= 0.08) {
-        s.faceT = 0;
-        for (const sl of s.rollOrder) s.face[sl] = roll(s.rolls[sl].sides);
+    if (s.phase === 'await') {
+      s.awaitT += ctx.dt;
+      for (const sl of s.rollOrder) {
+        if (s.rolled[sl]) continue;
+        if (taps[sl]?.actionA || s.awaitT >= ROLL_WAIT) doRoll(s, sl);
       }
-      if (s.rollT >= ROLL_T) {
-        for (const sl of s.rollOrder) s.face[sl] = s.rolls[sl].value;
-        s.phase = 'move';
-      }
+      for (const sl of s.rollOrder) if (s.spin[sl] > 0) s.spin[sl] = Math.max(0, s.spin[sl] - ctx.dt);
+      if (s.rollOrder.every((sl) => s.rolled[sl] && s.spin[sl] <= 0)) s.phase = 'move';
       return;
     }
     if (s.phase === 'move') {
@@ -431,7 +488,7 @@ const oca = {
       R.rect(0, 0, W, H, 'rgba(11,8,23,0.78)');
       drawConfetti(R, s.t);
       R.text('🏆', W / 2, H / 2 - 70, { size: 70, color: '#ffc53d', align: 'center' });
-      R.text(s.message, W / 2, H / 2 + 4, { size: 44, color: '#ffc53d', align: 'center', weight: 900 });
+      R.text(s.message, W / 2, H / 2 + 4, { size: 40, color: '#ffc53d', align: 'center', weight: 900 });
       R.text('Pulsá START para revancha', W / 2, H / 2 + 50, { size: 20, color: '#d6d0f0', align: 'center' });
     }
   },
